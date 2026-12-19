@@ -247,7 +247,14 @@ function render() {
 }
 
 async function main() {
-  DATA = await (await fetch("data/forecasts.json")).json();
+  try {
+    const res = await fetch("data/forecasts.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    DATA = await res.json();
+  } catch (err) {
+    el("panel").innerHTML = `<p class="msg">The forecast data could not be loaded (${err.message}). Run pipeline/export_dashboard.py and publish dashboard/data/forecasts.json.</p>`;
+    return;
+  }
   const n = DATA.days.length;
   const slider = el("dateSlider");
   slider.min = 0; slider.max = n - 1;
