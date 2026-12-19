@@ -1,0 +1,38 @@
+# Secrets
+.env
+.env.*
+.cdsapirc
+*.key
+*.pem
+credentials*.json
+
+# Data and model files (too large or licensed)
+data/raw/*
+data/processed/*
+data/external/*
+!data/**/.gitkeep
+models/*
+!models/.gitkeep
+*.nc
+*.grib
+*.grib2
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+build/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+~$*

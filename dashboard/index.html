@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Istanbul air pollution forecast map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1>Istanbul air pollution forecast</h1>
+    <p class="sub">District alerts for adults with asthma or COPD. Pilot districts: Sultangazi and Ümraniye.</p>
+    <div class="banner" role="note">
+      <strong>Test year replay, not a live forecast.</strong>
+      These are the forecasts the system would have issued between December 2025 and November 2026, shown next to what was measured.
+      Alert levels and messages are a <strong>draft, pending clinical review</strong>. Do not use them for health decisions.
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Filters">
+    <label>Day
+      <input type="date" id="dateInput">
+    </label>
+    <input type="range" id="dateSlider" aria-label="Day of the test year">
+    <label>Forecast
+      <select id="leadSelect">
+        <option value="1">for tomorrow (+1 day)</option>
+        <option value="2">for the day after (+2 days)</option>
+      </select>
+    </label>
+    <label>Pollutant
+      <select id="polSelect">
+        <option value="pm25">PM2.5</option>
+        <option value="pm10">PM10</option>
+        <option value="no2" selected>NO2</option>
+        <option value="o3">O3 (8 h)</option>
+      </select>
+    </label>
+  </section>
+
+  <main>
+    <div id="map" aria-label="Map of pilot districts and stations"></div>
+    <aside id="panel" aria-live="polite"></aside>
+  </main>
+
+  <section class="chart-card">
+    <div class="chart-head">
+      <h2 id="chartTitle">Forecast and measurement</h2>
+      <label>Station <select id="stationSelect"></select></label>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="chart"></div>
+    <details>
+      <summary>Show as a table</summary>
+      <div id="tableWrap"></div>
+    </details>
+  </section>
+
+  <footer>
+    <p><strong>How it works.</strong> The forecast starts from the CAMS European air quality forecast and corrects it with recent station measurements (gradient boosting). Where the model did not clearly beat a simple baseline in the test year, the baseline is used instead. See the model card and the draft alert rules in the project repository (docs/06-model-card.md, docs/07-alert-rules.md).</p>
+    <p><strong>Data.</strong> Contains modified Copernicus Atmosphere Monitoring Service information (CAMS European air quality forecasts). Station data from the Istanbul Metropolitan Municipality open data portal and the national air quality monitoring network of the Ministry of Environment, Urbanisation and Climate Change. Map data © OpenStreetMap contributors. Locations of national network stations are approximate.</p>
+    <p><strong>Levels</strong> follow the WHO 2021 air quality guidelines and the European Air Quality Index bands, applied to daily values. Not a medical device.</p>
+  </footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
