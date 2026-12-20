@@ -13,11 +13,22 @@
     <h1>Istanbul air pollution forecast</h1>
     <p class="sub">District alerts for adults with asthma or COPD. Pilot districts: Sultangazi and Ümraniye.</p>
     <div class="banner" role="note">
-      <strong>Test year replay, not a live forecast.</strong>
+      <strong>The map below is a test year replay.</strong>
       These are the forecasts the system would have issued between December 2025 and November 2026, shown next to what was measured.
       Alert levels and messages are a <strong>draft, pending clinical review</strong>. Do not use them for health decisions.
     </div>
   </header>
+
+  <section class="chart-card live" id="live" hidden aria-labelledby="liveTitle">
+    <h2 id="liveTitle">Live forecast</h2>
+    <p class="meta" id="liveMeta"></p>
+    <div id="liveDistricts"></div>
+    <details>
+      <summary>Station forecasts and recent checks</summary>
+      <div id="liveTable"></div>
+      <div id="liveHistory"></div>
+    </details>
+  </section>
 
   <section class="controls" aria-label="Filters">
     <label>Day

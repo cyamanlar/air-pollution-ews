@@ -13,6 +13,8 @@ data/external/*
 !data/**/.gitkeep
 models/*
 !models/.gitkeep
+!models/frozen/
+data/live/
 *.nc
 *.grib
 *.grib2

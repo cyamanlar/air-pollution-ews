@@ -1,0 +1,25 @@
+station,pollutant,lead_day,use
+SIM Sultangazi,no2,1,model
+SIM Sultangazi,no2,2,model
+SIM Sultangazi,o3,1,CAMS Kalman filter
+SIM Sultangazi,o3,2,CAMS Kalman filter
+SIM Sultangazi,pm10,1,model
+SIM Sultangazi,pm10,2,CAMS Kalman filter
+SIM Sultangazi,pm25,1,linear MOS
+SIM Sultangazi,pm25,2,linear MOS
+SIM Ümraniye,no2,1,linear MOS
+SIM Ümraniye,no2,2,linear MOS
+SIM Ümraniye,pm10,1,CAMS bias corrected
+SIM Ümraniye,pm10,2,CAMS bias corrected
+SIM Ümraniye,pm25,1,linear MOS
+SIM Ümraniye,pm25,2,linear MOS
+İBB Sultangazi 1,pm10,1,model
+İBB Sultangazi 1,pm10,2,linear MOS
+İBB Sultangazi 2,pm10,1,persistence
+İBB Sultangazi 2,pm10,2,persistence
+İBB Ümraniye 1,no2,1,model
+İBB Ümraniye 1,no2,2,CAMS bias corrected
+İBB Ümraniye 1,o3,1,CAMS Kalman filter
+İBB Ümraniye 1,o3,2,CAMS Kalman filter
+İBB Ümraniye 1,pm10,1,CAMS Kalman filter
+İBB Ümraniye 1,pm10,2,CAMS Kalman filter

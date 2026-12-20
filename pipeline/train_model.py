@@ -63,7 +63,6 @@ Example:
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
 
 from config import PROCESSED, RAW, ROOT, TURKEY_UTC_OFFSET_HOURS
 from reference_forecasts import METHODS as REFERENCES, add_references
@@ -112,7 +111,9 @@ PILOTS = [s["station"] for s in STATIONS if s["pilot"]]
 
 # ---------------------------------------------------------------- data
 
-def load_obs() -> pd.DataFrame:
+def load_obs(extra: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Hourly observations. extra: more rows (station, pollutant, time_utc, value),
+    used by the live forecast for hours after the stored files end."""
     frames = []
     sim = pd.read_parquet(PROCESSED / "stations_sim.parquet")
     ibb_meta = pd.read_csv(RAW / "ibb" / "stations.csv")
@@ -125,6 +126,8 @@ def load_obs() -> pd.DataFrame:
         d = d[d["pollutant"].isin(POLLUTANTS)][["time_utc", "pollutant", "value"]].copy()
         d["station"] = s["station"]
         frames.append(d)
+    if extra is not None:
+        frames.append(extra[["time_utc", "pollutant", "value", "station"]])
     obs = pd.concat(frames, ignore_index=True)
     obs["time_utc"] = pd.to_datetime(obs["time_utc"], utc=True)
     obs.loc[obs["value"] < 0, "value"] = np.nan
@@ -170,9 +173,12 @@ def observed(obs: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.concat(days_out, ignore_index=True), pd.concat(pers_out, ignore_index=True)
 
 
-def cams_daily() -> pd.DataFrame:
-    """CAMS daily values per CAMS point, run day and window (today, +1, +2)."""
+def cams_daily(extra: pd.DataFrame | None = None) -> pd.DataFrame:
+    """CAMS daily values per CAMS point, run day and window (today, +1, +2).
+    extra: more rows in the same format, used by the live forecast for new runs."""
     cams = pd.read_csv(PROCESSED / "cams_forecast_at_points.csv.gz", parse_dates=["run_date"])
+    if extra is not None:
+        cams = pd.concat([cams, extra], ignore_index=True).drop_duplicates(["run_date", "lead_h", "station"])
     points = {s["cams_point"] for s in STATIONS}
     cams = cams[cams["station"].isin(points)]
     windows = {0: TODAY_LEADS, **LEADS}
@@ -240,7 +246,10 @@ def between(t: pd.DataFrame, period: tuple[str, str]) -> pd.Series:
     return (t["target_day"] >= period[0]) & (t["target_day"] <= period[1])
 
 
-def fit(X, y, loss: str, quantile: float | None = None) -> HistGradientBoostingRegressor:
+def fit(X, y, loss: str, quantile: float | None = None):
+    # imported here so that the live forecast can use this module without scikit-learn
+    from sklearn.ensemble import HistGradientBoostingRegressor
+
     m = HistGradientBoostingRegressor(loss=loss, quantile=quantile, learning_rate=0.05, max_iter=300,
                                       max_leaf_nodes=15, min_samples_leaf=40, l2_regularization=1.0,
                                       early_stopping=False, random_state=SEED)

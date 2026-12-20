@@ -246,7 +246,31 @@ function render() {
   drawChart();
 }
 
+
+// Live forecast issued each day at 10 UTC (data/live.json, written by pipeline/live_forecast.py).
+async function drawLive() {
+  let L;
+  try {
+    const res = await fetch("data/live.json", { cache: "no-store" });
+    if (!res.ok) return;
+    L = await res.json();
+  } catch (e) { return; }
+  const issued = new Date(L.issued_utc);
+  el("liveMeta").textContent = `Issued ${issued.toLocaleString("en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" })} Istanbul time (${L.issued_utc}). ${L.note}`;
+  el("liveDistricts").innerHTML = Object.entries(L.districts).map(([d, leads]) =>
+    `<div class="district"><h3>${d}</h3>` + Object.entries(leads).map(([k, v]) =>
+      `<p class="msg">${fmtDate(v.target_day)} (${k}): ${v.level >= 0 ? pill(v.level) : pill(null)}</p>`).join("") + `</div>`).join("");
+  const rows = L.forecasts.map((f) => `<tr><td>${f.station}</td><td>${POL_NAMES[f.pollutant]}</td><td>${fmtDate(f.target_day)}</td><td>+${f.lead_day} d</td><td>${fmt(f.forecast)}</td><td>${f.upper80 === null ? "–" : fmt(f.upper80)}</td><td>${METHOD_NAMES[f.method] || f.method}</td></tr>`).join("");
+  el("liveTable").innerHTML = `<table><thead><tr><th>Station</th><th>Pollutant</th><th>Day</th><th>Lead</th><th>Forecast µg/m³</th><th>Possible high</th><th>Method</th></tr></thead><tbody>${rows}</tbody></table>`;
+  if (L.history.length) {
+    const h = L.history.slice().sort((a, b) => (a.target_day < b.target_day ? 1 : -1)).map((r) => `<tr><td>${r.station}</td><td>${POL_NAMES[r.pollutant]}</td><td>${fmtDate(r.target_day)}</td><td>+${r.lead_day} d</td><td>${fmt(r.forecast)}</td><td>${fmt(r.observed)}</td></tr>`).join("");
+    el("liveHistory").innerHTML = `<h3 class="meta">Earlier live forecasts and what was measured</h3><table><thead><tr><th>Station</th><th>Pollutant</th><th>Day</th><th>Lead</th><th>Forecast</th><th>Measured</th></tr></thead><tbody>${h}</tbody></table>`;
+  }
+  el("live").hidden = false;
+}
+
 async function main() {
+  drawLive();
   try {
     const res = await fetch("data/forecasts.json");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

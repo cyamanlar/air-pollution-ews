@@ -4,7 +4,7 @@ Status: first version trained on 18 December 2026, re-scored on 19 December 2026
 
 ## 1. In one paragraph
 
-The model takes the CAMS forecast and corrects it with the last few days of station measurements. It forecasts the daily value of PM2.5, PM10, NO2 and ozone for tomorrow (+1 d) and the day after (+2 d) at a station. In the test year (December 2025 to November 2026), which the model never saw during fitting, it beats persistence and raw CAMS in 18 of the 24 pilot station, pollutant and lead combinations, clearly in 15. Against the best of five reference forecasts (persistence, raw CAMS, a 30 day running bias correction, a Kalman filter bias correction and a linear MOS) it has the lowest error in 6 of 24 series, is clearly better in 1 and clearly worse in 9. No single method wins everywhere, so the forecast service uses, per series, the method that had the lowest error in 2025, chosen without the test year. This choice has a mean skill of 20.9 % against persistence and 9.6 % against the Kalman filter. The gain over the Kalman filter is clear over all series, but it comes only from PM2.5 and PM10. For NO2 and ozone there is no gain, and for ozone the model alone is clearly worse than the Kalman filter.
+The model takes the CAMS forecast and corrects it with the last few days of station measurements. It forecasts the daily value of PM2.5, PM10, NO2 and ozone for tomorrow (+1 d) and the day after (+2 d) at a station. In the test year (December 2025 to November 2026), which the model never saw during fitting, it beats persistence and raw CAMS in 18 of the 24 pilot station, pollutant and lead combinations, clearly in 15. Against the best of five reference forecasts (persistence, raw CAMS, a 30 day running bias correction, a Kalman filter bias correction and a linear MOS) it has the lowest error in 6 of 24 series, is clearly better in 1 and clearly worse in 9. No single method wins everywhere, so the forecast service uses, per series, the method that had the lowest error in 2025, chosen without the test year. This choice has a mean skill of 20.9 % against persistence and 9.6 % against the Kalman filter. The gain over the Kalman filter is clear over all series, but it comes only from PM2.5 and PM10. For PM2.5 the gain comes from the linear MOS, which the model does not improve on. The model itself adds value over the Kalman filter only for PM10. For NO2 and ozone there is no gain, and for ozone the model alone is clearly worse than the Kalman filter.
 
 ## 2. What it forecasts
 
@@ -167,12 +167,12 @@ No single method is best everywhere, and the choice between them must not use th
 - The method with the lowest MAE in the selection period is used for that series. Choices (`data/processed/model/selection.csv`): Kalman filter 7 series, linear MOS 7, model 5, running bias correction 3, persistence 2.
 - In the test year this rule beats persistence and raw CAMS in 20 of 24 series and matches or beats the test year's best reference in 14 of 24. It is clearly better than the Kalman filter over all series (12.9 skill points) and clearly better than the model alone (2.8 points). One choice went wrong: for İBB Sultangazi 1 PM10 at +2 d the rule chose linear MOS (14.77 against 9.50 for persistence), probably because of the sensor problem in early 2026.
 
-The model is kept as one of the methods. It adds value over the Kalman filter for particulate matter only.
+The model is kept as one of the methods. It adds value over the Kalman filter for PM10 only. For PM2.5 the linear MOS is as good or better.
 
 ## 7. What the results say
 
 1. **Most of the gain comes from removing the CAMS bias.** A Kalman filter or running bias correction, which needs no training, removes most of the error that persistence and raw CAMS leave. For NO2 and ozone nothing beats it.
-2. **Statistical post-processing helps for particles.** For PM2.5 the linear MOS and the model gain more than 40 skill points over the Kalman filter, and for PM10 about 12.
+2. **Statistical post-processing helps for particles, but the model only for PM10.** For PM2.5 the linear MOS and the model gain more than 40 skill points over the Kalman filter, and the linear MOS is clearly better than the model (4.0 points). For PM10 the model gains about 14 points over the Kalman filter and is clearly better than the linear MOS. A ratio (log scale) Kalman filter does not close the PM2.5 gap (`docs/09-third-review-checks.md`).
 3. **The model lacks the recent CAMS error as an input.** An exploratory run on the selection period only (never the test year) added the Kalman filter bias estimate as an input and raised the number of series where the model beat the best reference. This is a planned method for the prospective test.
 4. **Transfer to unseen stations is weak against the stronger references.** With the pilot stations held out, the model is clearly worse than the best reference in 16 of 24 series.
 5. **Warnings need more than a low average error.** Methods with the lowest average error are not the best at catching high values (see docs/07-alert-rules.md).
@@ -187,20 +187,17 @@ The model is kept as one of the methods. It adds value over the Kalman filter fo
 - No weather forecast input. The model only knows about weather through CAMS.
 - Intervals assume the calibration months are like the rest of the year, which is not true for PM10 in winter. Intervals exist only for the model, not for the reference methods.
 - One test year, looked at during the redesign of the method set. The per series choice rests on 11 months of selection data.
+- The CAMS European system was upgraded on 13 November 2024 (inside the training period) and on 13 November 2025 (new emissions and model changes, 18 days before the test year and inside the calibration months). The linear MOS, the gradient boosting model and the interval widths were fitted on older versions and are not refitted. A check of the static 2024 fits by month found no sharp break at either date, but in the winter after the 2025 upgrade the static methods kept 1 to 2 µg/m³ less of their advantage over the Kalman filter than in the winter before (`docs/09-third-review-checks.md`). Season and upgrade fall on the same date, so the cause cannot be separated.
 - Station level forecasts only. District maps (step 8) need a way to fill the space between stations.
 - Not a medical device. Forecasts feed draft alerts that stay labelled as pending clinical review until step 7 is done with a clinician.
 
 ## 9. Next improvements
 
-These will be scored beside the frozen methods in the prospective test, never instead of them.
+Exploratory results for the first round of improvements are in `docs/11-package-e.md` (`pipeline/package_e.py`). They are scored on the already seen test year, so they change nothing in the frozen forecast. In short: the recent CAMS error as an input made the model clearly better (2.9 skill points) and as good as the per series choice, the equal weight combination of the corrections had the lowest mean MAE (7.08 µg/m³), a monthly refitted linear MOS beat the static one by 14.6 points, weighting high days catches more high values but costs average skill, cleaning changed little, and online interval tracking fixed the winter PM10 coverage. These will be scored beside the frozen methods in the prospective test. Still open:
 
-1. Ensemble model output statistics on the CAMS ensemble members, and an equal weight combination of the corrections.
-2. A rolling window linear MOS.
-3. Add the recent CAMS error (Kalman filter bias), station type and weather forecast inputs (boundary layer height, wind, stability) to the model.
-4. Train for high values as well as for the median, with quantile or weighted losses.
-5. Clean the station data (stuck values, zero runs, the flagged 2026 periods) and retrain.
-6. Add the other municipality stations and get the true coordinates of the national network stations.
-7. Recalibrate the intervals adaptively and by season, and add intervals for the reference methods.
+1. Ensemble model output statistics on the CAMS ensemble members (needs the member fields from the Atmosphere Data Store).
+2. Weather forecast inputs (boundary layer height, wind, stability) from a forecast product, not from ERA5.
+3. The other municipality stations and the true coordinates of the national network stations.
 
 ## 10. How to run
 

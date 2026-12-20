@@ -72,3 +72,4 @@ th { color: var(--text-secondary); font-weight: 600; }
 #tableWrap { max-height: 280px; overflow: auto; margin-top: 8px; }
 footer { font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin-top: 14px; }
 .station-label { font-size: 11px; color: #191919; background: rgba(255,255,255,0.85); border: 0; box-shadow: none; padding: 0 3px; }
+.live { margin: 14px 0 0; border-left: 4px solid var(--good); }
