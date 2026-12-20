@@ -1,10 +1,10 @@
 # Step 6. Forecast model and model card
 
-Status: first version, trained and tested on 18 December 2026. Script: `pipeline/train_model.py`. All numbers below come from `data/processed/model/` after running that script.
+Status: first version trained on 18 December 2026, re-scored on 19 December 2026 against stronger reference forecasts, and re-run on 20 December 2026 with the issue time moved to 10 UTC and new verification (Package D). The protocol is frozen as of 20 December 2026 (`docs/08-frozen-protocol.md`). Script: `pipeline/train_model.py`. All numbers below come from `data/processed/model/` after running that script.
 
 ## 1. In one paragraph
 
-The model takes the CAMS forecast and corrects it with the last few days of station measurements. It forecasts the daily value of PM2.5, PM10, NO2 and ozone for tomorrow (+1 d) and the day after (+2 d) at a station. In the test year (December 2025 to November 2026), which the model never saw during fitting, it beats both baselines in 18 of the 24 pilot station, pollutant and lead combinations, and clearly beats them (95 % interval of the gain above zero) in 15. It does not beat persistence for PM10 at the two municipality stations in Sultangazi or for ozone at the municipality station in Ümraniye. For those cases the system keeps using the better baseline.
+The model takes the CAMS forecast and corrects it with the last few days of station measurements. It forecasts the daily value of PM2.5, PM10, NO2 and ozone for tomorrow (+1 d) and the day after (+2 d) at a station. In the test year (December 2025 to November 2026), which the model never saw during fitting, it beats persistence and raw CAMS in 18 of the 24 pilot station, pollutant and lead combinations, clearly in 15. Against the best of five reference forecasts (persistence, raw CAMS, a 30 day running bias correction, a Kalman filter bias correction and a linear MOS) it has the lowest error in 6 of 24 series, is clearly better in 1 and clearly worse in 9. No single method wins everywhere, so the forecast service uses, per series, the method that had the lowest error in 2025, chosen without the test year. This choice has a mean skill of 20.9 % against persistence and 9.6 % against the Kalman filter. The gain over the Kalman filter is clear over all series, but it comes only from PM2.5 and PM10. For NO2 and ozone there is no gain, and for ozone the model alone is clearly worse than the Kalman filter.
 
 ## 2. What it forecasts
 
@@ -12,7 +12,7 @@ The model takes the CAMS forecast and corrects it with the last few days of stat
 |---|---|
 | Pollutants | PM2.5, PM10, NO2 (daily mean), O3 (highest 8 hour mean of the day) |
 | Leads | +1 d and +2 d, Istanbul calendar days |
-| Issue time | 08 UTC (11:00 Istanbul), when the CAMS forecast for the next days is available |
+| Issue time | 10 UTC (13:00 Istanbul), when CAMS guarantees forecast hours 0 to 72 of the 00 UTC run. Until December 2026 it was 08 UTC, when hours 49 to 72 (part of +2 d) are not yet guaranteed |
 | Output | Median forecast and an 80 % prediction interval, in µg/m³ |
 | Where | Station locations. Pilot stations in Sultangazi and Ümraniye |
 
@@ -49,85 +49,135 @@ Training stations (12): the five pilot stations (SIM Sultangazi, SIM Ümraniye, 
 
 National network exports carry no coordinates, so their CAMS cell comes from the nearest municipality station in the same or the next district (for example Şirinevler uses the Yenibosna cell). This is a known approximation (section 8).
 
-Daily values, the 18 hour rule and the removal of negative values are the same as in step 5. The test days are exactly the baseline test days (a day counts only if the observation, persistence and raw CAMS all exist), so the numbers can be compared one to one with `docs/05-baselines.md`.
+Daily values, the 18 hour rule and the removal of negative values are the same as in step 5. The test days are the days on which the observation and all six methods exist, the same rule as in `docs/05-baselines.md`, so the numbers can be compared one to one.
 
 ## 5. Results on the test year
 
-MAE in µg/m³. "Pooled" is the model trained on all 12 stations. "Pilots held out" is the same model trained without any Sultangazi or Ümraniye station, to see how it does at stations it has never seen. "Clearly better" means the 95 % interval of the MAE difference, from a bootstrap over 7 day blocks, lies below zero.
+All per series tables (reference MAE per lead, model against persistence and raw CAMS, model against the best reference, pilots held out) are generated in `docs/tables.md` by `pipeline/make_tables.py`. Score files: `data/processed/model/`.
 
-| Station | Pollutant | Lead | Better baseline, MAE | Model MAE, pooled | Model MAE, pilots held out | Clearly better, pooled | Clearly better, held out |
-|---|---|---|---|---|---|---|---|
-| SIM Sultangazi | PM2.5 | +1 d | persistence 4.9 | 3.1 | 3.5 | yes | yes |
-| SIM Sultangazi | PM2.5 | +2 d | persistence 6.1 | 3.6 | 3.9 | yes | yes |
-| SIM Sultangazi | PM10 | +1 d | persistence 14.1 | 10.4 | 14.9 | yes | no |
-| SIM Sultangazi | PM10 | +2 d | persistence 16.7 | 11.7 | 16.7 | yes | not clear |
-| SIM Sultangazi | NO2 | +1 d | persistence 9.8 | 6.6 | 7.1 | yes | yes |
-| SIM Sultangazi | NO2 | +2 d | persistence 12.0 | 7.0 | 7.7 | yes | yes |
-| SIM Sultangazi | O3 | +1 d | persistence 13.9 | 10.3 | 10.7 | yes | yes |
-| SIM Sultangazi | O3 | +2 d | persistence 14.0 | 11.0 | 11.5 | yes | yes |
-| İBB Sultangazi 1 | PM10 | +1 d | persistence 7.9 | 8.7 | 12.6 | no | no |
-| İBB Sultangazi 1 | PM10 | +2 d | persistence 9.5 | 10.4 | 13.9 | no | no |
-| İBB Sultangazi 2 | PM10 | +1 d | persistence 5.3 | 6.5 | 15.0 | no | no |
-| İBB Sultangazi 2 | PM10 | +2 d | persistence 6.0 | 6.1 | 17.2 | no | no |
-| SIM Ümraniye | PM2.5 | +1 d | persistence 3.7 | 2.5 | 2.5 | yes | yes |
-| SIM Ümraniye | PM2.5 | +2 d | persistence 4.4 | 2.9 | 2.9 | yes | yes |
-| SIM Ümraniye | PM10 | +1 d | persistence 10.0 | 7.2 | 7.8 | yes | yes |
-| SIM Ümraniye | PM10 | +2 d | persistence 11.2 | 8.1 | 8.6 | yes | yes |
-| SIM Ümraniye | NO2 | +1 d | persistence 9.5 | 8.9 | 11.0 | not clear | no |
-| SIM Ümraniye | NO2 | +2 d | persistence 11.2 | 10.5 | 12.8 | not clear | no |
-| İBB Ümraniye 1 | PM10 | +1 d | raw CAMS 7.8 | 6.6 | 6.8 | yes | yes |
-| İBB Ümraniye 1 | PM10 | +2 d | raw CAMS 7.8 | 7.3 | 7.3 | not clear | not clear |
-| İBB Ümraniye 1 | NO2 | +1 d | persistence 11.2 | 7.1 | 7.0 | yes | yes |
-| İBB Ümraniye 1 | NO2 | +2 d | persistence 13.8 | 8.1 | 7.4 | yes | yes |
-| İBB Ümraniye 1 | O3 | +1 d | persistence 7.5 | 9.3 | 9.0 | no | no |
-| İBB Ümraniye 1 | O3 | +2 d | persistence 7.8 | 9.6 | 8.4 | no | no |
+### Summary per series
 
-"Not clear" means the model has the lower MAE but the interval still includes zero. "No" means the model is worse or no better.
-
-Summary:
-
-| Run | Beats both baselines | Clearly better |
+| Comparison | Pooled model | Pilots held out |
 |---|---|---|
-| Pooled | 18 of 24 | 15 of 24 |
-| Pilots held out | 15 of 24 | 13 of 24 |
+| Beats persistence and raw CAMS | 18 of 24 (clearly 15) | 14 of 24 (clearly 13) |
+| Lowest MAE of all six methods | 6 of 24 | 2 of 24 |
+| Clearly better than the best reference | 1 of 24 | 0 of 24 |
+| Clearly worse than the best reference | 9 of 24 | 16 of 24 |
 
-Full scores, including bias, RMSE and correlation for all three methods: `data/processed/model/scores.csv`. Every forecast: `data/processed/model/predictions.csv`.
+The best reference is picked per series with the test year, so it is an optimistic yardstick. The skill scores below avoid that choice.
 
-### Warning scores
+### Skill over all series
 
-Same provisional WHO 2021 thresholds as step 5 (placeholders until step 7). Test year, lead +1 d, pooled model.
+| Method | Mean skill vs persistence (%) | Mean skill vs Kalman filter (%) | Mean MAE, 24 series (µg/m³) |
+|---|---|---|---|
+| selected method | 20.9 | 9.6 | 7.33 |
+| model | 18.1 | 6.3 | 7.54 |
+| Kalman filter | 8.0 | 0.0 | 7.9 |
+| linear MOS | 1.0 | -10.4 | 8.93 |
+| bias corrected | 0.0 | -8.5 | 8.66 |
+| persistence | 0.0 | -19.1 | 9.42 |
+| raw CAMS | -147.0 | -164.4 | 21.61 |
 
-| Station | Pollutant | Event days | CSI, model / persistence / raw CAMS | FAR, model / persistence |
-|---|---|---|---|---|
-| SIM Sultangazi | PM2.5 | 281 | 0.78 / 0.69 / 0.39 | 0.09 / 0.18 |
-| SIM Sultangazi | PM10 | 196 | 0.58 / 0.53 / 0.12 | 0.20 / 0.32 |
-| SIM Sultangazi | NO2 | 221 | 0.73 / 0.66 / 0.21 | 0.17 / 0.19 |
-| SIM Ümraniye | PM2.5 | 78 | 0.54 / 0.33 / 0.54 | 0.40 / 0.51 |
-| SIM Ümraniye | PM10 | 38 | 0.38 / 0.30 / 0.18 | 0.43 / 0.54 |
-| İBB Ümraniye 1 | NO2 | 189 | 0.73 / 0.59 / 0.26 | 0.19 / 0.25 |
-| İBB Sultangazi 2 | PM10 | 210 | 0.67 / 0.82 / 0.04 | 0.13 / 0.11 |
+Skill against the Kalman filter by pollutant (%):
 
-The model mostly cuts false alarms. Ozone events are too rare at these stations (9 days at SIM Sultangazi, none at İBB Ümraniye 1) to score.
+| Pollutant | Lead | Series | Model | Linear MOS | Selected method |
+|---|---|---|---|---|---|
+| NO2 | +1 d | 3 | 3.4 | -9.4 | 1.5 |
+| NO2 | +2 d | 3 | -1.3 | -13.6 | -0.9 |
+| O3 | +1 d | 2 | -18.5 | -52.4 | 0.0 |
+| O3 | +2 d | 2 | -24.8 | -63.6 | 0.0 |
+| PM10 | +1 d | 5 | 11.2 | -8.6 | 11.1 |
+| PM10 | +2 d | 5 | 3.3 | -16.0 | -0.1 |
+| PM2.5 | +1 d | 2 | 45.7 | 46.6 | 46.6 |
+| PM2.5 | +2 d | 2 | 34.2 | 40.8 | 40.8 |
+
+Paired 7 day block bootstrap over all series, drawn jointly across series, in points of skill against persistence:
+
+| Pollutant | Method | Against | Series | Gain (skill points) | 95 % interval | Clear |
+|---|---|---|---|---|---|---|
+| all | selected method | Kalman filter | 24 | 12.9 | 8.3 to 19.0 | yes |
+| all | model | Kalman filter | 24 | 10.1 | 5.0 to 16.9 | yes |
+| all | selected method | model | 24 | 2.8 | 0.5 to 5.0 | yes |
+| all | Kalman filter | persistence | 24 | 8.0 | -2.0 to 14.8 | no |
+| all | selected method | persistence | 24 | 20.9 | 15.1 to 25.1 | yes |
+| NO2 | selected method | Kalman filter | 6 | -0.4 | -4.0 to 4.3 | no |
+| NO2 | model | Kalman filter | 6 | 0.5 | -3.8 to 4.9 | no |
+| NO2 | selected method | model | 6 | -0.9 | -3.3 to 2.2 | no |
+| NO2 | Kalman filter | persistence | 6 | 27.5 | 20.6 to 33.0 | yes |
+| NO2 | selected method | persistence | 6 | 27.1 | 22.1 to 31.6 | yes |
+| O3 | selected method | Kalman filter | 4 | 0.0 | 0.0 to 0.0 | no |
+| O3 | model | Kalman filter | 4 | -18.7 | -25.8 to -11.2 | yes |
+| O3 | selected method | model | 4 | 18.7 | 11.2 to 25.8 | yes |
+| O3 | Kalman filter | persistence | 4 | 18.5 | 7.8 to 26.7 | yes |
+| O3 | selected method | persistence | 4 | 18.5 | 7.8 to 26.7 | yes |
+| PM10 | selected method | Kalman filter | 10 | 12.0 | 5.0 to 21.5 | yes |
+| PM10 | model | Kalman filter | 10 | 13.9 | 6.2 to 24.5 | yes |
+| PM10 | selected method | model | 10 | -1.8 | -5.8 to 1.5 | no |
+| PM10 | Kalman filter | persistence | 10 | -1.9 | -18.9 to 9.8 | no |
+| PM10 | selected method | persistence | 10 | 10.2 | 0.3 to 17.0 | yes |
+| PM2.5 | selected method | Kalman filter | 4 | 47.6 | 37.7 to 60.8 | yes |
+| PM2.5 | model | Kalman filter | 4 | 43.7 | 32.8 to 57.7 | yes |
+| PM2.5 | selected method | model | 4 | 4.0 | 0.3 to 7.7 | yes |
+| PM2.5 | Kalman filter | persistence | 4 | -7.0 | -24.3 to 6.0 | no |
+| PM2.5 | selected method | persistence | 4 | 40.7 | 33.4 to 47.6 | yes |
+
+### Seasons
+
+| Season | selected method | model | Kalman filter | linear MOS | persistence |
+|---|---|---|---|---|---|
+| Dec to Feb | 8.39 | 8.35 | 9.64 | 10.86 | 10.63 |
+| Jun to Aug | 5.81 | 6.19 | 5.98 | 7.43 | 7.16 |
+| Mar to May | 7.21 | 7.36 | 8.22 | 8.85 | 9.06 |
+| Sep to Nov | 7.98 | 8.33 | 7.8 | 8.65 | 10.96 |
+
+### High values
+
+Days are not selected by the observation (that would reward forecasts that warn too often). Instead, the threshold t is the station's 90th percentile in the training period, the threshold-weighted absolute error |max(f, t) − max(o, t)| counts only errors above t, and exceedances of t are scored as events with POD, FAR and SEDI. Per series: `data/processed/model/high_values.csv`.
+
+| Lead | Method | Mean twAE | Events | Hits | False alarms | POD | FAR | Mean SEDI |
+|---|---|---|---|---|---|---|---|---|
+| +1 d | linear MOS | 0.94 | 442 | 167 | 81 | 0.38 | 0.33 | 0.6 |
+| +1 d | model | 0.98 | 442 | 216 | 100 | 0.49 | 0.32 | 0.59 |
+| +1 d | selected method | 1.02 | 442 | 235 | 129 | 0.53 | 0.35 | 0.59 |
+| +1 d | persistence | 1.2 | 442 | 237 | 203 | 0.54 | 0.46 | 0.55 |
+| +1 d | Kalman filter | 1.31 | 442 | 272 | 181 | 0.62 | 0.4 | 0.64 |
+| +1 d | bias corrected | 1.37 | 442 | 254 | 202 | 0.57 | 0.44 | 0.63 |
+| +1 d | raw CAMS | 2.66 | 442 | 64 | 407 | 0.14 | 0.86 | 0.54 |
+| +2 d | linear MOS | 1.02 | 442 | 132 | 76 | 0.3 | 0.37 | 0.58 |
+| +2 d | model | 1.03 | 442 | 182 | 93 | 0.41 | 0.34 | 0.51 |
+| +2 d | selected method | 1.09 | 442 | 197 | 141 | 0.45 | 0.42 | 0.59 |
+| +2 d | Kalman filter | 1.3 | 442 | 259 | 197 | 0.59 | 0.43 | 0.63 |
+| +2 d | bias corrected | 1.37 | 442 | 235 | 209 | 0.53 | 0.47 | 0.59 |
+| +2 d | persistence | 1.4 | 442 | 201 | 241 | 0.45 | 0.55 | 0.33 |
+| +2 d | raw CAMS | 2.6 | 442 | 57 | 398 | 0.13 | 0.87 | 0.5 |
+
+Model 90 % quantile, mean pinball loss: +1 d 1.86, +2 d 2.16.
+
+Smoother methods (linear MOS, model) have the lowest threshold-weighted error but catch fewer events. The Kalman filter catches the most events with more false alarms.
 
 ### Prediction intervals
 
-Target coverage is 80 %. Mean coverage in the test year (pooled): PM2.5 86 %, NO2 84 %, O3 81 %, PM10 79 %. Coverage is lowest for PM10 at İBB Sultangazi 1 (68 %) and SIM Sultangazi (74 to 76 %). The calibration months (October and November) have fewer high PM10 days than winter, so the PM10 intervals are too narrow in winter. Mean interval width is 10 to 13 µg/m³ for PM2.5, 21 to 34 for PM10, 23 to 32 for NO2 and 28 to 38 for O3. Per station: `data/processed/model/intervals.csv`.
+Target coverage is 80 %. Mean coverage in the test year (pooled): PM2.5 86 %, NO2 84 %, O3 81 %, PM10 80 %. Coverage is lowest for PM10 at İBB Sultangazi 1 (69 to 72 %) and SIM Sultangazi (72 % at +1 d). The calibration months (October and November) have fewer high PM10 days than winter, so the PM10 intervals are too narrow in winter. Mean interval width is about 11 µg/m³ for PM2.5, 28 for PM10, 27 for NO2 and 34 for O3. Per station: `data/processed/model/intervals.csv`.
 
 ## 6. Decision
 
-The model meets the step 6 bar for most series, so it is kept. Rule for the forecast service:
+No single method is best everywhere, and the choice between them must not use the test year. Rule for the forecast service:
 
-- Use the model where it clearly beats the better baseline in the test year (15 series): all PM2.5, NO2 at SIM Sultangazi and İBB Ümraniye 1, O3 at SIM Sultangazi, PM10 at SIM Sultangazi, SIM Ümraniye and İBB Ümraniye 1 (+1 d).
-- Use the better baseline for the other 9 series: persistence for PM10 at İBB Sultangazi 1 and 2, O3 at İBB Ümraniye 1 and NO2 at SIM Ümraniye, raw CAMS for PM10 at İBB Ümraniye 1 (+2 d).
+- For each pilot series, a second model is fitted on 2024 only, and all six methods are scored on January to November 2025 (the selection period). The linear MOS for this step is also fitted on 2024 only.
+- The method with the lowest MAE in the selection period is used for that series. Choices (`data/processed/model/selection.csv`): Kalman filter 7 series, linear MOS 7, model 5, running bias correction 3, persistence 2.
+- In the test year this rule beats persistence and raw CAMS in 20 of 24 series and matches or beats the test year's best reference in 14 of 24. It is clearly better than the Kalman filter over all series (12.9 skill points) and clearly better than the model alone (2.8 points). One choice went wrong: for İBB Sultangazi 1 PM10 at +2 d the rule chose linear MOS (14.77 against 9.50 for persistence), probably because of the sensor problem in early 2026.
 
-This choice was made with the test year, so the test year is no longer a fully independent check for the choice itself. It must be checked again on new data from December 2026 on, before any public use.
+The model is kept as one of the methods. It adds value over the Kalman filter for particulate matter only.
 
 ## 7. What the results say
 
-1. **The correction works where the data is good.** At the national network stations the model cuts the error of persistence by 20 to 40 % for PM2.5, PM10, NO2 and O3 at Sultangazi, and by about 30 % for PM2.5 and PM10 at Ümraniye.
-2. **It also works at stations it has never seen** for PM2.5, NO2 and O3. For PM10 at Sultangazi and NO2 at Ümraniye, the held out run loses its gain. These need local data in training.
-3. **It fails where the measurements are in doubt.** The data audit flagged İBB Sultangazi 1 PM10 (very low in January to March 2026) and İBB Ümraniye 1 O3 (much lower in 2026). İBB Sultangazi 2 PM10 is very smooth from day to day (persistence error 5 µg/m³, against 14 at the national station in the same district). A model trained mostly on national network stations does not fit these series.
-4. **+2 d is only a little worse than +1 d**, as for the baselines.
+1. **Most of the gain comes from removing the CAMS bias.** A Kalman filter or running bias correction, which needs no training, removes most of the error that persistence and raw CAMS leave. For NO2 and ozone nothing beats it.
+2. **Statistical post-processing helps for particles.** For PM2.5 the linear MOS and the model gain more than 40 skill points over the Kalman filter, and for PM10 about 12.
+3. **The model lacks the recent CAMS error as an input.** An exploratory run on the selection period only (never the test year) added the Kalman filter bias estimate as an input and raised the number of series where the model beat the best reference. This is a planned method for the prospective test.
+4. **Transfer to unseen stations is weak against the stronger references.** With the pilot stations held out, the model is clearly worse than the best reference in 16 of 24 series.
+5. **Warnings need more than a low average error.** Methods with the lowest average error are not the best at catching high values (see docs/07-alert-rules.md).
+6. **Data quality still limits everything.** The series that fail are the ones the data audit flagged.
+7. **The test year was reused** while the method set was redesigned. Only the prospective test from December 2026 onward (`docs/08-frozen-protocol.md`) is free of this.
 
 ## 8. Limits and known issues
 
@@ -135,18 +185,22 @@ This choice was made with the test year, so the test year is no longer a fully i
 - No cleaning beyond removing negative values. Stuck sensors, zero runs and the flagged 2026 periods are still in the data, in training and in testing.
 - CAMS cells for national network stations use nearby municipality station coordinates.
 - No weather forecast input. The model only knows about weather through CAMS.
-- Intervals assume the calibration months are like the rest of the year, which is not true for PM10 in winter.
+- Intervals assume the calibration months are like the rest of the year, which is not true for PM10 in winter. Intervals exist only for the model, not for the reference methods.
+- One test year, looked at during the redesign of the method set. The per series choice rests on 11 months of selection data.
 - Station level forecasts only. District maps (step 8) need a way to fill the space between stations.
 - Not a medical device. Forecasts feed draft alerts that stay labelled as pending clinical review until step 7 is done with a clinician.
 
 ## 9. Next improvements
 
-1. Add the other municipality stations and a data source flag (national or municipality) as an input.
-2. Clean the station data (stuck values, zero runs, the flagged 2026 periods) and retrain.
-3. Add weather forecast inputs (boundary layer height, wind, stability) from a forecast product, not from ERA5.
-4. Get the true coordinates of the national network stations.
-5. Recalibrate the intervals by season.
-6. Score again on December 2026 onward.
+These will be scored beside the frozen methods in the prospective test, never instead of them.
+
+1. Ensemble model output statistics on the CAMS ensemble members, and an equal weight combination of the corrections.
+2. A rolling window linear MOS.
+3. Add the recent CAMS error (Kalman filter bias), station type and weather forecast inputs (boundary layer height, wind, stability) to the model.
+4. Train for high values as well as for the median, with quantile or weighted losses.
+5. Clean the station data (stuck values, zero runs, the flagged 2026 periods) and retrain.
+6. Add the other municipality stations and get the true coordinates of the national network stations.
+7. Recalibrate the intervals adaptively and by season, and add intervals for the reference methods.
 
 ## 10. How to run
 
@@ -154,4 +208,4 @@ This choice was made with the test year, so the test year is no longer a fully i
 python pipeline/train_model.py
 ```
 
-Needs `data/processed/stations_sim.parquet`, `data/raw/ibb/` and `data/processed/cams_forecast_at_points.csv.gz` (see `pipeline/README.md`). Takes about one minute. Writes the scores to `data/processed/model/` and the fitted models to `models/` (not committed).
+Needs `data/processed/stations_sim.parquet`, `data/raw/ibb/` and `data/processed/cams_forecast_at_points.csv.gz` (see `pipeline/README.md`). Takes about one minute. Writes the scores, the selection, the stratified scores, the skill summary, the aggregate bootstrap test and the high value scores to `data/processed/model/`, and the fitted models to `models/` (not committed). Then `python pipeline/make_tables.py` writes `docs/tables.md`.

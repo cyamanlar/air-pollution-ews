@@ -59,7 +59,7 @@
   </section>
 
   <footer>
-    <p><strong>How it works.</strong> The forecast starts from the CAMS European air quality forecast and corrects it with recent station measurements (gradient boosting). Where the model did not clearly beat a simple baseline in the test year, the baseline is used instead. See the model card and the draft alert rules in the project repository (docs/06-model-card.md, docs/07-alert-rules.md).</p>
+    <p><strong>How it works.</strong> The forecast starts from the CAMS European air quality forecast and corrects it with recent station measurements. For each station, pollutant and lead day it uses the method that had the lowest error in 2025: a gradient boosting model, a Kalman filter or running bias correction of CAMS, a linear correction (MOS), or persistence. The test year was not used for this choice. See the model card and the draft alert rules in the project repository (docs/06-model-card.md, docs/07-alert-rules.md).</p>
     <p><strong>Data.</strong> Contains modified Copernicus Atmosphere Monitoring Service information (CAMS European air quality forecasts). Station data from the Istanbul Metropolitan Municipality open data portal and the national air quality monitoring network of the Ministry of Environment, Urbanisation and Climate Change. Map data © OpenStreetMap contributors. Locations of national network stations are approximate.</p>
     <p><strong>Levels</strong> follow the WHO 2021 air quality guidelines and the European Air Quality Index bands, applied to daily values. Not a medical device.</p>
   </footer>

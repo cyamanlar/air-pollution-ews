@@ -7,8 +7,15 @@ the forecast is issued. For ozone it is yesterday's highest 8 hour mean.
 Baseline 2, raw CAMS: the CAMS ensemble forecast from the 00 UTC run of the
 issue day, at the grid cell nearest the station, without any correction.
 
-Forecasts are issued every day at 08 UTC (11:00 Istanbul time), when the CAMS
-forecast for the first two days is published. Targets are Istanbul calendar
+Baselines 3 to 5 are the standard corrections of raw CAMS used in air quality
+forecasting (see reference_forecasts.py): a 30 day running bias correction, a
+Kalman filter bias correction and a linear MOS on persistence and raw CAMS.
+The linear MOS is fitted on January 2024 to September 2025, the same training
+period as the model, so it is scored only in the test year.
+
+Forecasts are issued every day at 10 UTC (13:00 Istanbul time), when CAMS
+guarantees forecast hours 0 to 72 (until December 2026 this was 08 UTC, but
+CAMS guarantees hours 49 to 72 only from 10 UTC). Targets are Istanbul calendar
 days (00 to 24 local time):
     day +1 = tomorrow, CAMS lead hours 21 to 44
     day +2 = the day after tomorrow, CAMS lead hours 45 to 68
@@ -32,10 +39,11 @@ import numpy as np
 import pandas as pd
 
 from config import PROCESSED, RAW, TURKEY_UTC_OFFSET_HOURS
+from reference_forecasts import METHODS, add_references
 
 OUT = PROCESSED / "baselines"
 LOCAL = pd.Timedelta(hours=TURKEY_UTC_OFFSET_HOURS)
-ISSUE_HOUR_UTC = 8
+ISSUE_HOUR_UTC = 10
 MIN_HOURS = 18
 
 # Pilot stations. "cams_point" is the location used to pick the CAMS cell.
@@ -55,6 +63,7 @@ POLLUTANTS = ["pm25", "pm10", "no2", "o3"]
 # Final alert levels are set in step 7.
 THRESHOLD = {"pm25": 15, "pm10": 45, "no2": 25, "o3": 100}
 
+TRAIN = ("2024-01-01", "2025-09-30")  # fitting period of the linear MOS
 PERIODS = {
     "all (Jan 2024 to Nov 2026)": ("2024-01-01", "2026-11-30"),
     "test year (Dec 2025 to Nov 2026)": ("2025-12-01", "2026-11-30"),
@@ -145,6 +154,8 @@ def scores(pairs: pd.DataFrame) -> pd.DataFrame:
     for pname, (a, b) in PERIODS.items():
         p = pairs[(pairs["target_day"] >= a) & (pairs["target_day"] <= b)]
         for key, g in p.groupby(["station", "pollutant", "lead_day", "method"]):
+            if key[3] == "linear MOS" and not pname.startswith("test"):
+                continue  # the full period overlaps its fitting period
             g = g.dropna(subset=["forecast", "obs"])
             if len(g) < 30:
                 continue
@@ -173,11 +184,16 @@ def main() -> None:
     fc["target_day"] = fc["issue_day"] + pd.to_timedelta(fc["lead_day"], unit="D")
     pairs = fc.merge(obs_day.rename(columns={"day": "target_day"}),
                      on=["station", "pollutant", "target_day"], how="left")
-    # score only days where both methods and the observation exist
-    ok = pairs.pivot_table(index=["station", "pollutant", "target_day", "lead_day"],
-                           columns="method", values="forecast").dropna().index
-    obs_ok = pairs.set_index(["station", "pollutant", "target_day", "lead_day"]).index.isin(ok)
-    pairs = pairs[obs_ok & pairs["obs"].notna()]
+    # add the corrected CAMS forecasts
+    keys = ["station", "pollutant", "issue_day", "lead_day", "target_day"]
+    wide = pairs.pivot_table(index=keys, columns="method", values="forecast").reset_index()
+    wide = wide.merge(pairs.drop_duplicates(keys)[keys + ["obs"]], on=keys, how="left")
+    train = (wide["target_day"] >= TRAIN[0]) & (wide["target_day"] <= TRAIN[1])
+    wide = add_references(wide, train)
+    # score only days where every method and the observation exist
+    wide = wide.dropna(subset=METHODS + ["obs"])
+    pairs = wide.melt(id_vars=keys + ["obs"], value_vars=METHODS, var_name="method", value_name="forecast")
+    pairs = pairs[["station", "pollutant", "issue_day", "lead_day", "method", "forecast", "target_day", "obs"]]
     OUT.mkdir(parents=True, exist_ok=True)
     pairs.to_csv(OUT / "daily_pairs.csv", index=False)
     sc = scores(pairs)

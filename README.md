@@ -1,6 +1,6 @@
 # Istanbul Air Pollution Early Warning System
 
-An open project to forecast daily air pollution in Istanbul districts one and two days ahead, and to turn the forecast into clear warnings for adults with asthma or COPD.
+An open project to forecast daily air pollution at monitoring stations in two Istanbul districts one and two days ahead, and to turn the forecast into clear warnings for adults with asthma or COPD.
 
 > **Status: research prototype.** The forecasts are tested on past data only. Alert levels and health messages are a **draft, pending clinical review**. Nothing here is medical advice or a medical device.
 
@@ -13,8 +13,8 @@ Air pollution makes asthma and COPD worse, and Istanbul often exceeds the WHO ai
 ## What it does
 
 1. Takes the CAMS European air quality forecast for the next two days.
-2. Corrects it at each station with recent measurements, using gradient boosting.
-3. Keeps the corrected forecast only where it beats two simple baselines on a held back test year: "tomorrow looks like today" (persistence) and raw CAMS.
+2. Corrects it at each station with recent measurements. Standard bias corrections (Kalman filter, 30 day running mean, linear MOS) and a gradient boosting model are compared, and each station and pollutant uses the method that worked best in 2025.
+3. Scores every method on a held back test year against "tomorrow looks like today" (persistence) and raw CAMS. The choice of method is made on 2025 data, never on the test year.
 4. Turns the forecast into four alert levels (Low, Moderate, High, Very high) based on the WHO 2021 guidelines and the European Air Quality Index, with draft messages for adults with asthma or COPD.
 5. Shows forecasts, measurements and alert levels on a map.
 
@@ -22,16 +22,18 @@ Pilot districts: **Sultangazi** (European side) and **Ümraniye** (Asian side). 
 
 ## Results so far
 
-Test year December 2025 to November 2026, never used for fitting. Full numbers are in the docs.
+Test year December 2025 to November 2026, never used for fitting. Forecasts are issued at 10 UTC, when CAMS guarantees both forecast days. All result tables are in `docs/tables.md`. The test year was looked at while the method set was redesigned, so the protocol is frozen as of 20 December 2026 and will be tested on new data from December 2026 onward (`docs/08-frozen-protocol.md`).
 
 | What | Result |
 |---|---|
-| Model against both baselines | Better in 18 of 24 station, pollutant and lead cases, clearly better (95 % interval) in 15 |
-| Typical gain where it works | Error 20 to 40 % lower than persistence at the national network stations, for example PM2.5 at Sultangazi 4.9 to 3.1 µg/m³ at +1 day |
-| Where it fails | PM10 at the two municipality stations in Sultangazi and ozone at the municipality station in Ümraniye. These series were already flagged in the data audit. The better baseline is used there |
-| Stations never seen in training | Still better in 15 of 24 cases |
-| Prediction intervals | 80 % intervals cover 79 to 86 % of days on average. PM10 intervals are too narrow in winter |
-| Alerts | The WHO guideline level is exceeded on about 9 days in 10. "High" days (mostly NO2) occur 14 times a year in Sultangazi and 57 times in Ümraniye. With the median forecast the High alert catches 4 of 14 in Sultangazi and 29 of 57 in Ümraniye |
+| Model against persistence and raw CAMS | Better in 18 of 24 station, pollutant and lead cases, clearly better (95 % interval) in 15 |
+| Model against standard CAMS corrections | Lowest error of six methods in 6 of 24 cases, clearly better than the best correction in 1, clearly worse in 9. A Kalman filter bias correction of CAMS is the best single reference in 11 of 24 |
+| Forecast service | Uses, per case, the method with the lowest error in 2025 (chosen without the test year). Mean skill 20.9 % against persistence and 9.6 % against the Kalman filter |
+| Where machine learning helps | Only for particles. Gain over the Kalman filter: PM2.5 47.6 skill points, PM10 12.0 (both clear in a paired bootstrap), NO2 and ozone none |
+| High values | Smoother methods have the lowest error above the 90th percentile but miss more events. The Kalman filter catches the most (62 % one day ahead) |
+| Stations never seen in training | Better than persistence and raw CAMS in 14 of 24 cases, but clearly worse than the best correction in 16 |
+| Prediction intervals | 80 % intervals cover 80 to 86 % of days on average. PM10 intervals are too narrow in winter |
+| Alerts | The WHO guideline level is exceeded on about 9 days in 10. "High" days (mostly NO2) occur 14 times a year in Sultangazi and 57 times in Ümraniye. One day ahead the High alert misses most of them: it catches 3 of 14 in Sultangazi (95 % interval 0.08 to 0.48) and 20 of 57 in Ümraniye |
 
 ## Documentation
 
@@ -42,9 +44,12 @@ Numbered by project step in `docs/`.
 | `docs/01-folder-review.md` | Background reading and what is useful from it |
 | `docs/04-data-sources.md` | Which data to download, in which order, and why |
 | `docs/04-data-audit.md` | Data quality audit of stations, ERA5 and CAMS |
-| `docs/05-baselines.md` | Baseline scores (persistence and raw CAMS) and the bar for the model |
+| `docs/05-baselines.md` | Scores of five reference forecasts (persistence, raw CAMS and three standard CAMS corrections) and the bar for the model |
 | `docs/06-model-card.md` | Forecast model, test results, limits |
 | `docs/07-alert-rules.md` | Draft alert levels, messages, test on the test year, questions for a clinician |
+| `docs/08-frozen-protocol.md` | The frozen forecast protocol and the plan for the prospective test |
+| `docs/tables.md` | All result tables, generated by `pipeline/make_tables.py` |
+| `docs/article-draft.md` | Draft research article |
 
 ## Repository layout
 
@@ -89,6 +94,7 @@ python pipeline/extract_cams_points.py
 python pipeline/baselines.py
 python pipeline/train_model.py
 python pipeline/alert_rules.py
+python pipeline/make_tables.py
 python pipeline/export_dashboard.py
 ```
 
@@ -119,6 +125,7 @@ and go to http://localhost:8000. The GitHub Actions workflow in `.github/workflo
 2. Daily live forecasts: automatic download of CAMS and station data, published to the dashboard every morning.
 3. Personal alert for one user from end to end.
 4. More stations, data cleaning and weather forecast inputs.
+5. Prospective test of the frozen protocol on December 2026 onward, with new methods (ensemble MOS on the CAMS members, forecast combination) scored beside it.
 
 ## Ethics
 

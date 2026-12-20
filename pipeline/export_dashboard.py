@@ -2,7 +2,7 @@
 
 Writes one JSON file that the static page in dashboard/ reads. It holds, for
 each pilot station, pollutant and lead day, the observed daily value, the
-forecast that the alert rules use (step 6 model or the better baseline) and the
+forecast that the alert rules use (the method chosen per series in 2025) and the
 80 % interval, plus the daily alert level of each pilot district.
 
 This is a replay of the test year (December 2025 to November 2026). It is not a

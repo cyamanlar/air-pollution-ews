@@ -2,7 +2,7 @@
 
 > **DRAFT, PENDING CLINICAL REVIEW.** These rules and messages are based only on published guidance. No clinician has checked them yet. They must not be used to advise patients. Every screen, message and demo that shows them must carry the label "Draft, pending clinical review".
 
-Status: first draft, 19 December 2026. Script: `pipeline/alert_rules.py`. Numbers come from `data/processed/alerts/` after running it.
+Status: first draft, 19 December 2026, re-scored the same day with the forecast choice made without the test year, and re-run on 20 December 2026 with the 10 UTC issue time and SEDI added. Script: `pipeline/alert_rules.py`. Numbers come from `data/processed/alerts/` after running it.
 
 ## 1. Who the alerts are for
 
@@ -12,6 +12,7 @@ Adults with asthma or COPD who live or work in the pilot districts, Sultangazi a
 
 - WHO global air quality guidelines (2021). Guideline levels for 24 hour means: PM2.5 15, PM10 45, NO2 25 µg/m³. Ozone: 100 µg/m³ as 8 hour mean.
 - European Air Quality Index, European Environment Agency (bands revised in 2024 to follow the WHO 2021 guidelines). Six bands from "good" to "extremely poor", with health advice for the general population and for sensitive groups. https://airindex.eea.europa.eu/AQI
+- Petetin, H. et al. (2022). Model output statistics (MOS) applied to Copernicus Atmospheric Monitoring Service (CAMS) O3 forecasts: trade-offs between continuous and categorical skill scores. Atmospheric Chemistry and Physics, 22, 11603. https://doi.org/10.5194/acp-22-11603-2022
 
 The European index starts its "moderate" band just above the WHO guideline level for each pollutant. This makes the two sources fit together.
 
@@ -56,41 +57,49 @@ Level 1 does not send a push message because it happens on most days (section 6)
 
 ## 6. Test on the test year (December 2025 to November 2026)
 
-Forecasts come from step 6: the model where it clearly beat the baselines, otherwise the better baseline. 365 days per district.
+Re-run on 20 December 2026 with the forecast issue time moved to 10 UTC, when CAMS guarantees both forecast days (`docs/08-frozen-protocol.md`). Forecasts come from step 6: for each station, pollutant and lead day, the method with the lowest error in January to November 2025 (the gradient boosting model, a Kalman filter or running bias correction of CAMS, a linear MOS or persistence). The test year was not used for this choice. 365 days per district. For comparison the same alerts were also scored with the Kalman filter everywhere, persistence everywhere and the model everywhere.
 
 ### How often each level happens
 
 | District | Level | Observed share of days | Forecast share, +1 d |
 |---|---|---|---|
-| Sultangazi | 0 Low | 10 % | 9 % |
-| Sultangazi | 1 Moderate | 86 % | 90 % |
-| Sultangazi | 2 High | 4 % (14 days) | 1 % |
+| Sultangazi | 0 Low | 10 % | 4 % |
+| Sultangazi | 1 Moderate | 86 % | 94 % |
+| Sultangazi | 2 High | 4 % (14 days) | 2 % |
 | Sultangazi | 3 Very high | 0 % | 0 % |
-| Ümraniye | 0 Low | 8 % | 6 % |
-| Ümraniye | 1 Moderate | 76 % | 81 % |
-| Ümraniye | 2 High | 15 % (56 days) | 13 % |
-| Ümraniye | 3 Very high | 0.3 % (1 day) | 0.3 % |
+| Ümraniye | 0 Low | 8 % | 7 % |
+| Ümraniye | 1 Moderate | 76 % | 85 % |
+| Ümraniye | 2 High | 15 % (56 days) | 8 % |
+| Ümraniye | 3 Very high | 0.3 % (1 day) | 0 % |
 
-The WHO guideline level is exceeded on about nine days in ten in both districts, mostly because of PM10 in Sultangazi and NO2 in Ümraniye. Level 2 days are rare and almost all are NO2 days (daily mean above 60 µg/m³). They cluster in autumn and winter.
+The WHO guideline level is exceeded on about nine days in ten in both districts, mostly because of PM10 in Sultangazi and NO2 in Ümraniye. Level 2 days are rare and almost all are NO2 days (daily mean above 60 µg/m³). They cluster in autumn and winter. The forecasts give level 2 less often than it happens, because every method underestimates high values (docs/06-model-card.md, section 5).
 
 ### How well the level 2 push alert works
 
-"Hits" are level 2 or higher days that were warned for, "misses" were not warned for, "false alarms" were warned for but did not happen. Two ways to set the warning are compared: the median forecast, and the upper end of the 80 % forecast interval (warn if level 2 is possible).
+"Hits" are level 2 or higher days that were warned for, "misses" were not warned for, "false alarms" were warned for but did not happen. POD is the share of event days that got a warning, FAR the share of warnings that were false. SEDI (symmetric extremal dependence index) is a score for rare events, 1 for a perfect forecast and 0 for no skill. The brackets give 95 % Wilson intervals, which are wide because there are few high days. The upper bound rule warns when the upper end of the 80 % interval reaches level 2. Intervals exist only where the model is used, so elsewhere the upper bound equals the median forecast.
 
-| District | Lead | Rule | Event days | Warnings | Hits | Misses | False alarms | POD | FAR |
-|---|---|---|---|---|---|---|---|---|---|
-| Sultangazi | +1 d | median | 14 | 5 | 4 | 10 | 1 | 0.29 | 0.20 |
-| Sultangazi | +1 d | upper bound | 14 | 55 | 12 | 2 | 43 | 0.86 | 0.78 |
-| Ümraniye | +1 d | median | 57 | 50 | 29 | 28 | 21 | 0.51 | 0.42 |
-| Ümraniye | +1 d | upper bound | 57 | 88 | 39 | 18 | 49 | 0.68 | 0.56 |
+| District | Lead | Forecast | Rule | Event days | Warnings | Hits | Misses | False alarms | POD (95 % interval) | FAR (95 % interval) | SEDI |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sultangazi | +1 d | selected method | median | 14 | 6 | 3 | 11 | 3 | 0.21 (0.08 to 0.48) | 0.50 (0.19 to 0.81) | 0.53 |
+| Sultangazi | +1 d | selected method | upper bound | 14 | 49 | 11 | 3 | 38 | 0.79 (0.52 to 0.92) | 0.78 (0.64 to 0.87) | 0.83 |
+| Sultangazi | +1 d | CAMS Kalman filter everywhere | median | 14 | 14 | 7 | 7 | 7 | 0.50 (0.27 to 0.73) | 0.50 (0.27 to 0.73) | 0.73 |
+| Sultangazi | +1 d | persistence everywhere | median | 14 | 10 | 4 | 10 | 6 | 0.29 (0.12 to 0.55) | 0.60 (0.31 to 0.83) | 0.55 |
+| Sultangazi | +1 d | model everywhere | median | 14 | 6 | 3 | 11 | 3 | 0.21 (0.08 to 0.48) | 0.50 (0.19 to 0.81) | 0.53 |
+| Ümraniye | +1 d | selected method | median | 57 | 28 | 20 | 37 | 8 | 0.35 (0.24 to 0.48) | 0.29 (0.15 to 0.47) | 0.58 |
+| Ümraniye | +1 d | selected method | upper bound | 57 | 69 | 30 | 27 | 39 | 0.53 (0.40 to 0.65) | 0.56 (0.45 to 0.68) | 0.57 |
+| Ümraniye | +1 d | CAMS Kalman filter everywhere | median | 57 | 48 | 27 | 30 | 21 | 0.47 (0.35 to 0.60) | 0.44 (0.31 to 0.58) | 0.60 |
+| Ümraniye | +1 d | persistence everywhere | median | 57 | 58 | 31 | 26 | 27 | 0.54 (0.42 to 0.67) | 0.47 (0.34 to 0.59) | 0.64 |
+| Ümraniye | +1 d | model everywhere | median | 57 | 25 | 17 | 40 | 8 | 0.30 (0.20 to 0.43) | 0.32 (0.17 to 0.52) | 0.53 |
 
-POD is the share of event days that got a warning. FAR is the share of warnings that were false. Results for +2 d and for level 1 are in `data/processed/alerts/verification.csv`.
+Results for +2 d and for level 1 are in `data/processed/alerts/verification.csv`.
 
 What this means:
 
-1. With the median forecast the alert is quiet but misses most level 2 days in Sultangazi (10 of 14) and half in Ümraniye.
-2. With the upper bound it catches most level 2 days but about three in four warnings in Sultangazi are false.
-3. The choice between missing events and sending false alarms is a clinical and ethical choice, not a technical one. It goes to the clinician (section 8). Until then the demo uses the median forecast and shows the upper bound as "possible high" in the app only, without a push message.
+1. With the median forecast of the selected method the alert is quiet but misses most level 2 days: 11 of 14 in Sultangazi and 37 of 57 in Ümraniye.
+2. The Kalman filter everywhere catches more level 2 days (7 of 14 and 27 of 57), and persistence catches 31 of 57 in Ümraniye, both with more false alarms. The methods with the lowest average error are not the best at catching high days, as found for CAMS ozone corrections in Europe (Petetin et al., 2022). This was seen on the test year, so it does not change the frozen rule. The Kalman filter is scored beside the selected method in the prospective test from December 2026 onward.
+3. With the upper bound the alert catches 11 of 14 level 2 days in Sultangazi, but about three in four warnings are false.
+4. With 14 events in Sultangazi the POD interval of the selected method runs from 0.08 to 0.48. These numbers show the trade-off, but they cannot rank methods reliably. More years or more stations are needed.
+5. The choice between missing events and sending false alarms is a clinical and ethical choice, not a technical one. It goes to the clinician (section 8). Until then the demo uses the median forecast and shows the upper bound as "possible high" in the app only, without a push message.
 
 ## 7. Safety and wording rules
 
@@ -106,7 +115,7 @@ What this means:
 1. **Daily or hourly values.** Should the levels use daily means (as now) or hourly peaks, as the European index does? Hourly peaks would give a higher level on days with short peaks, for example during rush hour.
 2. **Thresholds for this group.** Are the European index bands right for adults with asthma or COPD, or should level 2 start lower (for example at a WHO interim target such as PM2.5 above 25 or NO2 above 50)?
 3. **Push level.** Is level 2 the right level to send a push message? Should level 1 ever be pushed, for example to people with severe or unstable disease?
-4. **Misses or false alarms.** In Sultangazi, warning on the upper bound catches 12 of 14 high days but sends 43 false alarms in a year. Warning on the median sends 1 false alarm but misses 10. Which is safer for patients?
+4. **Misses or false alarms.** In Sultangazi, warning on the upper bound catches 11 of 14 high days but sends 38 false alarms in a year. Warning on the median sends 1 false alarm but misses 10. Which is safer for patients?
 5. **Message content.** Are the self care sentences (reliever with you, follow your action plan, avoid busy roads, call 112) correct and complete? Is anything missing, such as advice on indoor air or masks?
 6. **Risk of harm.** Could alerts cause anxiety, extra emergency visits or wrong medicine use? How should the messages be worded to avoid this?
 7. **Personal levels.** Should people be able to choose a lower or higher alert level based on their own disease?
@@ -115,7 +124,8 @@ What this means:
 
 ## 9. Limits
 
-- Only two districts and one test year. Level 2 days are few (14 in Sultangazi), so the verification numbers are uncertain.
+- Only two districts and one test year. Level 2 days are few (14 in Sultangazi), so the verification numbers are uncertain (see the 95 % intervals in section 6). The test year was also looked at while the method set was redesigned, so the prospective test from December 2026 onward (`docs/08-frozen-protocol.md`) is the fair check.
+- Level 2 is driven almost only by NO2, so the clinician should confirm that a daily NO2 threshold is the right trigger for this group.
 - District levels come from a few stations. A station near a busy road can set the level for the whole district.
 - The rules have not been tested with patients.
 - The national air quality index shown on the ministry monitoring site was not compared with these levels. If its bands differ, the app must explain why its level can differ.
@@ -127,4 +137,4 @@ python pipeline/train_model.py
 python pipeline/alert_rules.py
 ```
 
-The first script writes the forecasts. The second turns them into levels and writes `district_days.csv`, `frequency.csv` and `verification.csv` to `data/processed/alerts/`.
+The first script writes the forecasts. The second turns them into levels and writes `district_days.csv`, `frequency.csv` and `verification.csv` (with 95 % Wilson intervals) to `data/processed/alerts/`.

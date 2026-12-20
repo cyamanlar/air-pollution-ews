@@ -1,6 +1,6 @@
-# Correcting a regional air quality forecast with station data for district level health warnings in Istanbul
+# Correcting a regional air quality forecast with station data for health warnings at Istanbul monitoring stations
 
-**Draft manuscript, not peer reviewed.** Version of 19 December 2026.
+**Draft manuscript, not peer reviewed.** Version of 20 December 2026. Revised after two independent reviews. All numbers come from one run of the pipeline under the protocol frozen on 20 December 2026 (`docs/08-frozen-protocol.md`), and all tables are generated from the score files (`docs/tables.md`).
 
 **Authors:** [Author names to be added]
 
@@ -8,21 +8,21 @@
 
 **Corresponding author:** [Name and contact to be added]
 
-> The alert levels and health messages described in Section 6 are drafts based on published guidance. They have not been reviewed by a clinician and must not be used to advise patients.
+> The alert levels and health messages described in Section 5 are drafts based on published guidance. They have not been reviewed by a clinician and must not be used to advise patients.
 
 ---
 
 ## Abstract
 
-**Background.** Istanbul has more than fifteen million residents, frequent exceedances of the World Health Organization (WHO) 2021 air quality guideline levels and no public, station level air pollution forecast for health warnings. The Copernicus Atmosphere Monitoring Service (CAMS) produces a regional ensemble forecast for Europe at about 10 km resolution, but its station optimised product does not include Türkiye.
+**Background.** Istanbul has more than fifteen million residents, frequent exceedances of the World Health Organization (WHO) 2021 air quality guideline levels and, to our knowledge, no public, verified station level air pollution forecast for health warnings. The Copernicus Atmosphere Monitoring Service (CAMS) regional ensemble covers the city at about 10 km resolution, but the CAMS forecasts optimised at observation sites do not include Türkiye.
 
-**Methods.** We built a forecast system for daily PM2.5, PM10, NO2 and ozone (highest 8 hour mean) one and two days ahead at monitoring stations in two pilot districts, Sultangazi on the European side and Ümraniye on the Asian side. Hourly observations came from the national monitoring network and the Istanbul municipality network. We audited data quality, scored two reference forecasts (persistence and raw CAMS), and trained gradient boosting models that correct the CAMS forecast with recent observations. Prediction intervals were set by conformalized quantile regression. The model was fitted on January 2024 to September 2025, calibrated on October and November 2025 and tested on December 2025 to November 2026. Forecasts were then mapped to four draft alert levels for adults with asthma or chronic obstructive pulmonary disease (COPD).
+**Methods.** We forecast daily PM2.5, PM10, NO2 and ozone (highest 8 hour mean) one and two days ahead at five monitoring stations in two pilot districts, Sultangazi on the European side and Ümraniye on the Asian side. Forecasts are issued at 10 UTC, when CAMS guarantees both forecast days. After a quality audit of the national and municipal networks, we compared six forecasts on identical days: persistence, raw CAMS, CAMS with a 30 day running bias correction, CAMS with a Kalman filter bias correction, a linear model output statistics (MOS) regression, and a gradient boosting model with conformalized 80 % prediction intervals. Models were fitted on January 2024 to September 2025 and tested on December 2025 to November 2026. The method used for each series was chosen on January to November 2025, without the test year. Skill was measured against persistence and against the Kalman filter, with a paired block bootstrap over all series, and high values were scored with a threshold-weighted error and extremal dependence scores. Forecasts were mapped to draft alert levels for adults with asthma or chronic obstructive pulmonary disease (COPD).
 
-**Results.** Raw CAMS captured day to day variation (correlation about 0.7 with station data) but was biased: NO2 and PM10 were too low by up to 30 µg/m³ and ozone too high by 20 to 50 µg/m³. Persistence had the lower error of the two baselines at almost every station. In the test year the model had a lower mean absolute error (MAE) than the better baseline in 18 of 24 station, pollutant and lead combinations, and the gain was clear under a block bootstrap in 15 of 24. For PM2.5 at the national network station in Sultangazi the MAE fell from 4.9 to 3.1 µg/m³ at one day ahead. A version trained without any pilot station still clearly beat the baselines in 13 of 24 combinations. The model failed at three municipality series that the data audit had already flagged as doubtful. Interval coverage ranged from 79 % to 86 % against a target of 80 %. For the draft push alert (level 2 or higher), the median forecast detected 4 of 14 event days in Sultangazi and 29 of 57 in Ümraniye one day ahead.
+**Results.** The draft level 2 warning, issued one day ahead from the method chosen per series, caught only 3 of 14 high days in Sultangazi (95 % interval 0.08 to 0.48) and 20 of 57 in Ümraniye (0.24 to 0.48). Raw CAMS was strongly biased (NO2 and PM10 too low, ozone too high). A Kalman filter bias correction, which needs no training, was the best of the five reference forecasts in 11 of 24 station, pollutant and lead combinations. The method chosen per series reduced the mean absolute error by 20.9 % against persistence and by 9.6 % against the Kalman filter. Over all series the gain against the Kalman filter was clear (12.9 skill points, 95 % interval 8.3 to 19.0), but it came only from particulate matter: 47.6 points for PM2.5 and 12.0 for PM10, none for NO2, and none for ozone, where the gradient boosting model was clearly worse than the Kalman filter. The gradient boosting model was clearly better than the best reference in 1 of 24 series and clearly worse in 9.
 
-**Conclusions.** A light statistical correction of an open regional forecast gives a measurable improvement at station level in Istanbul, and works in part at stations it has not seen. The main limits are sparse PM2.5 monitoring, few high pollution days for verification, and the lack of clinical review of the alert rules. The trade off between missed events and false alarms must be set with clinicians before any public use.
+**Conclusions.** At Istanbul stations most of the achievable gain comes from removing the CAMS bias with recent observations, and machine learning adds value only for particulate matter. The warnings miss most high days. The contribution of this work is an open, audited station forecast for a region outside the CAMS station product, verified against strong references and linked to draft health alerts. The forecasts are for station locations, not districts. A prospective test on data from December 2026 onward, cleaner data and clinical review are needed before any public use.
 
-**Keywords:** air quality forecasting, CAMS, model output statistics, gradient boosting, conformal prediction, early warning, Istanbul, asthma, COPD
+**Keywords:** air quality forecasting, CAMS, model output statistics, Kalman filter, gradient boosting, conformal prediction, early warning, Istanbul, asthma, COPD
 
 ---
 
@@ -32,19 +32,23 @@ Fine particulate matter (PM2.5), coarse particles (PM10), nitrogen dioxide (NO2)
 
 Short term pollution levels in a city depend strongly on meteorology. A shallow atmospheric boundary layer, a capping inversion and weak winds limit vertical and horizontal mixing and let emissions build up near the ground (Arya, 2001). Synoptic conditions such as a stagnant anticyclone favour such episodes, while frontal passages clear the air (Holton and Hakim, 2012). Chemical transport models represent these processes, but at regional resolution they smooth out local sources such as traffic.
 
-The CAMS regional ensemble provides daily forecasts of the four pollutants over Europe, including Istanbul, as the median of eleven chemical transport models at 0.1° (Marécal et al., 2015). CAMS also offers forecasts optimised at observation sites, but only for stations that report to the European Environment Agency. Türkiye is not among the covered countries. Recent machine learning work has shown that learned models can match or improve on CAMS at global scale (Bodnar et al., 2024), but at about 40 km resolution and without a link to local health thresholds.
+The CAMS regional ensemble provides daily forecasts of the four pollutants over Europe, including Istanbul, as the median of several chemical transport models at 0.1° (Marécal et al., 2015). At this resolution the forecasts carry systematic errors at urban stations, and post-processing with station observations has long been used to remove them. Classical methods include running mean and Kalman filter bias correction and analog ensembles (Kang et al., 2008, and Djalalova et al., 2015). Machine learning has since been applied to the same task. Ivatt and Evans (2020) used gradient boosted trees to predict the ozone bias of a global chemical transport model. Bertrand et al. (2023) corrected the CAMS regional ensemble at about 1,500 European stations with linear, random forest and gradient boosting models, reduced the RMSE by 20 to 54 % and beat persistence. Petetin et al. (2022) compared several corrections of CAMS ozone and found that the method with the best average error is not always the best at detecting exceedances. CAMS now offers forecasts optimised at observation sites, but only for stations that report to the European Environment Agency, and Türkiye is not among the covered countries. Learned global models such as Aurora (Bodnar et al., 2025) improve the gridded forecast itself, at coarser resolution and without a link to local health thresholds.
 
-The gap we address is therefore practical. Istanbul has an open regional forecast and two open station networks, but no published method that joins them into a station level forecast that is scored against fair baselines and turned into health warnings. This paper reports a first version of such a system for two pilot districts. Its specific aims are:
+In Istanbul, PM10 variability has been linked to meteorology and emission sources (Unal et al., 2011), and the city is one of the air pollution hot spots of the East Mediterranean (Kanakidou et al., 2011). Several machine learning studies have forecast pollutant levels at Istanbul stations (Kaya and Gündüz Öğüdücü, 2020, AL-Rousan et al., 2025, and Mutlu, 2026). They work at one or a few stations. The study we could examine in detail used same-hour meteorology as input and reported no forecast baseline (AL-Rousan et al., 2025), so it does not show the skill an operational warning would have.
+
+Short term exposure to these pollutants is associated with mortality (Orellano et al., 2020) and with emergency visits and admissions for asthma (Zheng et al., 2015). Whether warnings reduce this burden is less clear (Section 6.4).
+
+The gap we address is therefore one of application and verification rather than of method. Istanbul has an open regional forecast and two open station networks, but no published, open system that post-processes CAMS at its stations, compares the result with the standard corrections used elsewhere, and links it to health warnings. This paper reports a first version of such a system for two pilot districts. Its specific aims are:
 
 1. to audit the available station, reanalysis and forecast data,
-2. to measure how well two simple reference forecasts perform,
-3. to test whether a statistical correction of CAMS with recent observations beats both references one and two days ahead, including at stations not used in training,
-4. to quantify forecast uncertainty, and
-5. to draft alert levels for adults with asthma or COPD and measure how often they would be correct.
+2. to score persistence, raw CAMS and three standard corrections of CAMS,
+3. to test whether a gradient boosting correction beats all of them one and two days ahead, including at stations not used in training,
+4. to choose a forecast method per series without using the test year, to measure skill per pollutant with a test over all series, and to quantify forecast uncertainty, and
+5. to draft alert levels for adults with asthma or COPD and measure how often they would be correct, with confidence intervals.
 
 We follow a principle common in forecast verification and in machine learning for climate applications: a model is kept only if it beats simple baselines on held out data under the same conditions (Wilks, 2019, and the course notes "AI for Climate Action", Benchmarks and Evaluation).
 
-**Problem statement.** Adults with asthma or COPD in Sultangazi and Ümraniye have no reliable district level forecast that warns them one to two days before high air pollution days.
+**Problem statement.** Adults with asthma or COPD in Sultangazi and Ümraniye have no reliable forecast that warns them one to two days before high air pollution days. This paper forecasts at the monitoring stations of these districts. A district level product would need a validated spatial method, which is outside its scope.
 
 ---
 
@@ -89,14 +93,19 @@ Quality checks followed homogeneity testing practice from climatology (course no
 
 ### 3.1 Forecast set up
 
-Forecasts are issued daily at 08 UTC (11:00 Istanbul time), when CAMS has published the first two forecast days. Targets are Istanbul calendar days. Lead +1 d is the next day (CAMS lead hours 21 to 44 of the 00 UTC run) and lead +2 d is the day after (lead hours 45 to 68). The daily value is the mean for PM2.5, PM10 and NO2 and the highest 8 hour running mean for ozone, the metrics used in health guidelines. A day counts only if at least 18 hourly values are present. Negative values were removed. No other cleaning was applied in this version.
+Forecasts are issued daily at 10 UTC (13:00 Istanbul time). CAMS guarantees the regional forecast hours 0 to 48 of the 00 UTC run by 08 UTC and hours 49 to 72 by 10 UTC (ECMWF, 2026). An earlier version of this work issued at 08 UTC, when part of the +2 d window was not yet guaranteed. All scores in this paper use the 10 UTC issue time. Targets are Istanbul calendar days. Lead +1 d is the next day (CAMS lead hours 21 to 44 of the 00 UTC run) and lead +2 d is the day after (lead hours 45 to 68). The daily value is the mean for PM2.5, PM10 and NO2 and the highest 8 hour running mean for ozone, the metrics used in health guidelines. A day counts only if at least 18 hourly values are present. Negative values were removed. No other cleaning was applied in this version.
 
-### 3.2 Baselines
+### 3.2 Reference forecasts
 
-- **Persistence.** The forecast for both leads is the mean of the last 24 observed hours before issue. For ozone it is the highest 8 hour mean of the previous day.
+Five reference forecasts were scored. All use only data known at issue time.
+
+- **Persistence.** The forecast for both leads is the mean of the last 24 observed hours before issue (07 to 10 UTC of the issue day included). For ozone it is the highest 8 hour mean of the previous day.
 - **Raw CAMS.** The CAMS daily value at the grid cell nearest the station, with no correction.
+- **CAMS bias corrected.** Raw CAMS minus its mean error over the last 30 target days already observed at issue time, with at least 10 such days.
+- **CAMS Kalman filter.** Raw CAMS minus a bias estimate from a scalar Kalman filter that treats the bias as a random walk and is updated with each observed target day (Kang et al., 2008). The ratio of the random walk variance to the observation error variance was fixed at 0.06 and not tuned.
+- **Linear MOS.** A linear regression of the observed value on persistence and raw CAMS, fitted per station, pollutant and lead on the training period.
 
-Both baselines and the model are scored on exactly the same days: days where the observation, persistence and raw CAMS all exist.
+A target day ends at 21 UTC, so the bias estimates for issue day d use target days up to d − 1. All forecasts are scored on exactly the same days: days where the observation and all six forecasts exist.
 
 ### 3.3 Model
 
@@ -115,7 +124,7 @@ All inputs are known at issue time:
 | CAMS, all pollutants | CAMS daily values of PM2.5, PM10, NO2 and O3 for the target day |
 | Calendar | Weekday, and season as sine and cosine of day of year |
 
-ERA5 was not used as an input. It is released about five days after real time and cannot describe tomorrow's weather. The model therefore sees meteorology only through the CAMS fields.
+ERA5 was not used as an input. It is released about five days after real time and cannot describe tomorrow's weather. The model therefore sees meteorology only through the CAMS fields. It also does not see the recent error of CAMS, which the Kalman filter and running bias correction use.
 
 Hyperparameters were fixed once before testing and not tuned on the test year: learning rate 0.05, 300 iterations, 15 leaves, at least 40 days per leaf, L2 regularisation 1.0 and a fixed random seed.
 
@@ -131,91 +140,234 @@ Twelve stations were used for training: the five pilot stations (SIM Sultangazi,
 
 To test transfer to unseen locations, the same model was also trained with all Sultangazi and Ümraniye stations held out and then scored at those stations.
 
+The forecast service uses, for each pilot series, one of the six methods. To keep the test year independent of this choice, a second gradient boosting model was fitted on 2024 only, the linear MOS was refitted on 2024 only, and all six methods were scored on January to November 2025 (the selection period). The method with the lowest MAE in the selection period was used for that series in the test year.
+
 ### 3.5 Uncertainty
 
 Two further gradient boosting models per pollutant and lead estimate the 10th and 90th percentiles. Their interval was widened or narrowed on the calibration months by conformalized quantile regression (Romano et al., 2019), with a target coverage of 80 %.
 
 ### 3.6 Verification
 
-Continuous scores were MAE, bias (forecast minus observed) and Pearson correlation. A model was called clearly better than a baseline when the 95 % interval of the MAE difference, from a moving block bootstrap with 7 day blocks (Künsch, 1989), lay entirely below zero. Event scores followed standard categorical verification (Jolliffe and Stephenson, 2012): probability of detection (POD), false alarm ratio (FAR) and critical success index (CSI).
+Continuous scores were MAE, bias (forecast minus observed) and Pearson correlation. The skill of a method against a reference is one minus the ratio of their MAE. Because the MAE scale differs between pollutants and stations, skill is averaged per pollutant and over all 24 series rather than raw MAE (Table 4).
+
+For single series, the model was called clearly better than a reference when the 95 % interval of the MAE difference, from a moving block bootstrap with 7 day blocks (Künsch, 1989), lay entirely below zero, and clearly worse when it lay entirely above zero. The model was compared with the better of persistence and raw CAMS, and with the best of all five references. Because the best reference is picked with the test year, the second comparison favours the references.
+
+To compare methods over all series at once, we used a paired block bootstrap. The statistic is the mean over series of the MAE difference divided by the persistence MAE, in skill points. Blocks of 7 days are drawn jointly for all series, so the dependence between stations and pollutants on the same day is kept (2,000 resamples). The test is reported for all series and per pollutant.
+
+High values were scored without selecting days by the observation, which favours forecasts that warn too often (the forecaster's dilemma, Lerch et al., 2017). The threshold t is the station's 90th percentile in the training period. The threshold-weighted absolute error |max(f, t) − max(o, t)| is the threshold-weighted CRPS of a point forecast and counts only errors above t. Exceedances of t were also scored as events with probability of detection (POD), false alarm ratio (FAR) and the symmetric extremal dependence index (SEDI, Ferro and Stephenson, 2011), which does not degenerate for rare events. The model's 90th percentile was scored with the pinball loss. Alert POD and FAR carry 95 % Wilson score intervals (Jolliffe and Stephenson, 2012).
+
+The test year was looked at while the method set was redesigned after the first review. Repeated use of one test set can inflate skill (Tashman, 2000, and Kapoor and Narayanan, 2023). The protocol is therefore frozen as of 20 December 2026, and the frozen methods will be scored on target days from 1 December 2026 onward as a prospective test.
 
 ---
 
 ## 4. Results
 
-### 4.1 Baselines
+### 4.1 Reference forecasts
 
-In the test year persistence had a lower MAE than raw CAMS at almost every pilot station and pollutant (Table 1). Daily pollution in Istanbul changes slowly. The day to day correlation of NO2 at SIM Ümraniye was 0.83, and persistence has no systematic bias. Raw CAMS had the lower MAE only for PM10 at İBB Ümraniye 1. CAMS was nevertheless better at timing. For PM2.5 its correlation with observations was 0.76 to 0.82, against 0.39 to 0.56 for persistence. Its error came mainly from bias. Errors at +2 d were only slightly larger than at +1 d for both baselines.
+In the test year persistence had a lower MAE than raw CAMS at almost every pilot station and pollutant (Table 1). Daily pollution in Istanbul changes slowly, and persistence has no systematic bias. Raw CAMS was better at timing. For PM2.5 its correlation with observations was 0.72 to 0.82, against 0.14 to 0.57 for persistence. Its error came mainly from bias, and removing this bias gave most of the gain. The Kalman filter or running bias correction beat persistence in 8 of the 12 series at +1 d. Over both leads the Kalman filter was the best reference in 11 of 24 series, the linear MOS in 8, persistence in 4 and the running bias correction in 1. Persistence stayed best only for PM10 at İBB Sultangazi 1 and 2, the two series with doubtful data. Errors at +2 d were only slightly larger than at +1 d for the corrected forecasts.
 
-**Table 1.** Baseline MAE (µg/m³) in the test year, December 2025 to November 2026.
+**Table 1.** MAE (µg/m³) of the reference forecasts in the test year, December 2025 to November 2026, lead +1 d.
 
-| Station | Pollutant | Days | Observed mean | Persistence +1 d | Raw CAMS +1 d | Persistence +2 d | Raw CAMS +2 d | CAMS bias |
+| Station | Pollutant | Days | Observed mean | Persistence | Raw CAMS | Bias corrected | Kalman filter | Linear MOS | Best |
+|---|---|---|---|---|---|---|---|---|---|
+| SIM Sultangazi | PM2.5 | 354 | 19.5 | 4.79 | 8.07 | 5.16 | 5.24 | 3.11 | linear MOS |
+| SIM Sultangazi | PM10 | 350 | 48.4 | 13.64 | 29.2 | 10.0 | 9.75 | 10.8 | Kalman filter |
+| SIM Sultangazi | NO2 | 356 | 30.9 | 9.61 | 19.39 | 7.99 | 6.98 | 9.14 | Kalman filter |
+| SIM Sultangazi | O3 | 310 | 59.8 | 14.04 | 22.39 | 10.9 | 9.28 | 10.78 | Kalman filter |
+| İBB Sultangazi 1 | PM10 | 343 | 32.1 | 7.81 | 24.01 | 13.03 | 9.77 | 12.73 | persistence |
+| İBB Sultangazi 2 | PM10 | 352 | 46.7 | 5.24 | 29.44 | 10.25 | 9.7 | 8.06 | persistence |
+| SIM Ümraniye | PM2.5 | 348 | 12.6 | 3.67 | 4.96 | 4.66 | 4.79 | 2.27 | linear MOS |
+| SIM Ümraniye | PM10 | 296 | 30.6 | 9.78 | 12.94 | 7.8 | 7.74 | 7.11 | linear MOS |
+| SIM Ümraniye | NO2 | 333 | 42.0 | 9.4 | 30.25 | 10.56 | 8.67 | 9.1 | Kalman filter |
+| İBB Ümraniye 1 | PM10 | 361 | 22.6 | 7.98 | 7.76 | 6.92 | 6.33 | 8.02 | Kalman filter |
+| İBB Ümraniye 1 | NO2 | 355 | 31.4 | 11.02 | 18.58 | 7.16 | 7.18 | 6.63 | linear MOS |
+| İBB Ümraniye 1 | O3 | 365 | 26.1 | 7.46 | 51.5 | 8.3 | 7.41 | 13.99 | Kalman filter |
+
+**Table 1b.** As Table 1, lead +2 d.
+
+| Station | Pollutant | Days | Observed mean | Persistence | Raw CAMS | Bias corrected | Kalman filter | Linear MOS | Best |
+|---|---|---|---|---|---|---|---|---|---|
+| SIM Sultangazi | PM2.5 | 354 | 19.5 | 6.08 | 8.22 | 5.08 | 5.19 | 3.33 | linear MOS |
+| SIM Sultangazi | PM10 | 349 | 48.4 | 16.43 | 29.73 | 10.62 | 10.63 | 12.1 | bias corrected |
+| SIM Sultangazi | NO2 | 356 | 30.8 | 11.92 | 19.59 | 8.37 | 7.7 | 10.19 | Kalman filter |
+| SIM Sultangazi | O3 | 309 | 60.1 | 14.13 | 22.08 | 11.13 | 9.52 | 10.62 | Kalman filter |
+| İBB Sultangazi 1 | PM10 | 339 | 32.0 | 9.5 | 24.18 | 13.67 | 10.46 | 14.77 | persistence |
+| İBB Sultangazi 2 | PM10 | 350 | 46.7 | 6.03 | 29.82 | 10.19 | 9.93 | 9.12 | persistence |
+| SIM Ümraniye | PM2.5 | 346 | 12.6 | 4.34 | 4.78 | 4.37 | 4.44 | 2.41 | linear MOS |
+| SIM Ümraniye | PM10 | 299 | 30.6 | 11.14 | 13.08 | 7.81 | 7.9 | 7.54 | linear MOS |
+| SIM Ümraniye | NO2 | 331 | 42.2 | 11.18 | 30.47 | 11.02 | 9.26 | 10.55 | Kalman filter |
+| İBB Ümraniye 1 | PM10 | 361 | 22.6 | 9.51 | 7.82 | 7.04 | 6.46 | 8.89 | Kalman filter |
+| İBB Ümraniye 1 | NO2 | 355 | 31.4 | 13.68 | 18.86 | 7.7 | 7.9 | 7.46 | linear MOS |
+| İBB Ümraniye 1 | O3 | 365 | 26.1 | 7.76 | 51.46 | 8.05 | 7.23 | 15.6 | Kalman filter |
+
+### 4.2 Model against the reference forecasts
+
+Table 2 compares the pooled model with the better of persistence and raw CAMS and with the best of the five references for each series. The model beat persistence and raw CAMS in 18 of 24 series, clearly in 15. Against the best reference it had the lowest MAE in 6 of 24, was clearly better in 1 (NO2 at SIM Sultangazi, +1 d) and clearly worse in 9. With the pilot stations held out (Table 3) it beat persistence and raw CAMS in 14, clearly in 13, and was clearly worse than the best reference in 16. Transfer to unseen stations is weak, especially for PM10.
+
+**Table 2.** Test year MAE (µg/m³), pooled model (trained on all 12 stations) against the reference forecasts, and the method chosen on the selection period. "Clearly" means the 95 % block bootstrap interval of the MAE difference excludes zero.
+
+| Station | Pollutant | Lead | Better of persistence and raw CAMS | Clearly better than it | Best reference | Best reference MAE | Model MAE | Model against best reference | Method chosen on 2025 | Chosen method MAE |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SIM Sultangazi | PM2.5 | +1 d | persistence 4.79 | yes | linear MOS | 3.11 | 3.0 | better, not clear | linear MOS | 3.11 |
+| SIM Sultangazi | PM2.5 | +2 d | persistence 6.08 | yes | linear MOS | 3.33 | 3.46 | worse, not clear | linear MOS | 3.33 |
+| SIM Sultangazi | PM10 | +1 d | persistence 13.64 | yes | Kalman filter | 9.75 | 10.23 | worse, not clear | model | 10.23 |
+| SIM Sultangazi | PM10 | +2 d | persistence 16.43 | yes | bias corrected | 10.62 | 11.62 | worse, not clear | Kalman filter | 10.63 |
+| SIM Sultangazi | NO2 | +1 d | persistence 9.61 | yes | Kalman filter | 6.98 | 6.3 | clearly better | model | 6.3 |
+| SIM Sultangazi | NO2 | +2 d | persistence 11.92 | yes | Kalman filter | 7.7 | 7.04 | better, not clear | model | 7.04 |
+| SIM Sultangazi | O3 | +1 d | persistence 14.04 | yes | Kalman filter | 9.28 | 10.33 | clearly worse | Kalman filter | 9.28 |
+| SIM Sultangazi | O3 | +2 d | persistence 14.13 | yes | Kalman filter | 9.52 | 11.11 | clearly worse | Kalman filter | 9.52 |
+| İBB Sultangazi 1 | PM10 | +1 d | persistence 7.81 | no | persistence | 7.81 | 8.26 | worse, not clear | model | 8.26 |
+| İBB Sultangazi 1 | PM10 | +2 d | persistence 9.5 | no | persistence | 9.5 | 10.06 | worse, not clear | linear MOS | 14.77 |
+| İBB Sultangazi 2 | PM10 | +1 d | persistence 5.24 | no | persistence | 5.24 | 6.23 | clearly worse | persistence | 5.24 |
+| İBB Sultangazi 2 | PM10 | +2 d | persistence 6.03 | no | persistence | 6.03 | 6.28 | worse, not clear | persistence | 6.03 |
+| SIM Ümraniye | PM2.5 | +1 d | persistence 3.67 | yes | linear MOS | 2.27 | 2.46 | worse, not clear | linear MOS | 2.27 |
+| SIM Ümraniye | PM2.5 | +2 d | persistence 4.34 | yes | linear MOS | 2.41 | 2.89 | clearly worse | linear MOS | 2.41 |
+| SIM Ümraniye | PM10 | +1 d | persistence 9.78 | yes | linear MOS | 7.11 | 6.98 | better, not clear | bias corrected | 7.8 |
+| SIM Ümraniye | PM10 | +2 d | persistence 11.14 | yes | linear MOS | 7.54 | 8.03 | worse, not clear | bias corrected | 7.81 |
+| SIM Ümraniye | NO2 | +1 d | persistence 9.4 | no | Kalman filter | 8.67 | 8.62 | better, not clear | linear MOS | 9.1 |
+| SIM Ümraniye | NO2 | +2 d | persistence 11.18 | no | Kalman filter | 9.26 | 10.26 | worse, not clear | linear MOS | 10.55 |
+| İBB Ümraniye 1 | PM10 | +1 d | raw CAMS 7.76 | yes | Kalman filter | 6.33 | 6.32 | better, not clear | Kalman filter | 6.33 |
+| İBB Ümraniye 1 | PM10 | +2 d | raw CAMS 7.82 | no | Kalman filter | 6.46 | 7.31 | clearly worse | Kalman filter | 6.46 |
+| İBB Ümraniye 1 | NO2 | +1 d | persistence 11.02 | yes | linear MOS | 6.63 | 7.2 | clearly worse | model | 7.2 |
+| İBB Ümraniye 1 | NO2 | +2 d | persistence 13.68 | yes | linear MOS | 7.46 | 8.04 | clearly worse | bias corrected | 7.7 |
+| İBB Ümraniye 1 | O3 | +1 d | persistence 7.46 | no | Kalman filter | 7.41 | 9.32 | clearly worse | Kalman filter | 7.41 |
+| İBB Ümraniye 1 | O3 | +2 d | persistence 7.76 | no | Kalman filter | 7.23 | 9.62 | clearly worse | Kalman filter | 7.23 |
+
+**Table 3.** As Table 2, model trained without any pilot station.
+
+| Station | Pollutant | Lead | Better of persistence and raw CAMS | Clearly better than it | Best reference | Best reference MAE | Model MAE | Model against best reference |
 |---|---|---|---|---|---|---|---|---|
-| SIM Sultangazi | PM2.5 | 354 | 19.5 | 4.9 | 8.1 | 6.1 | 8.2 | −4.6 |
-| SIM Sultangazi | PM10 | 349 | 48.4 | 14.1 | 29.2 | 16.7 | 29.7 | −28.6 |
-| SIM Sultangazi | NO2 | 356 | 30.9 | 9.8 | 19.4 | 12.0 | 19.6 | −18.1 |
-| SIM Sultangazi | O3 | 318 | 59.3 | 13.9 | 22.4 | 14.0 | 22.1 | +22.0 |
-| İBB Sultangazi 1 | PM10 | 343 | 32.1 | 7.9 | 24.0 | 9.5 | 24.2 | −12.9 |
-| İBB Sultangazi 2 | PM10 | 351 | 46.7 | 5.3 | 29.4 | 6.0 | 29.8 | −27.1 |
-| SIM Ümraniye | PM2.5 | 347 | 12.6 | 3.7 | 4.9 | 4.4 | 4.8 | +2.5 |
-| SIM Ümraniye | PM10 | 296 | 30.6 | 10.0 | 12.9 | 11.2 | 13.1 | −10.5 |
-| SIM Ümraniye | NO2 | 344 | 41.9 | 9.5 | 29.9 | 11.2 | 30.2 | −29.7 |
-| İBB Ümraniye 1 | PM10 | 361 | 22.6 | 8.1 | 7.8 | 9.6 | 7.8 | −2.6 |
-| İBB Ümraniye 1 | NO2 | 356 | 31.5 | 11.2 | 18.6 | 13.8 | 18.9 | −18.6 |
-| İBB Ümraniye 1 | O3 | 365 | 26.1 | 7.5 | 51.5 | 7.8 | 51.5 | +51.5 |
+| SIM Sultangazi | PM2.5 | +1 d | persistence 4.79 | yes | linear MOS | 3.11 | 3.48 | worse, not clear |
+| SIM Sultangazi | PM2.5 | +2 d | persistence 6.08 | yes | linear MOS | 3.33 | 3.74 | clearly worse |
+| SIM Sultangazi | PM10 | +1 d | persistence 13.64 | no | Kalman filter | 9.75 | 14.44 | clearly worse |
+| SIM Sultangazi | PM10 | +2 d | persistence 16.43 | no | bias corrected | 10.62 | 16.84 | clearly worse |
+| SIM Sultangazi | NO2 | +1 d | persistence 9.61 | yes | Kalman filter | 6.98 | 7.1 | worse, not clear |
+| SIM Sultangazi | NO2 | +2 d | persistence 11.92 | yes | Kalman filter | 7.7 | 7.62 | better, not clear |
+| SIM Sultangazi | O3 | +1 d | persistence 14.04 | yes | Kalman filter | 9.28 | 10.71 | clearly worse |
+| SIM Sultangazi | O3 | +2 d | persistence 14.13 | yes | Kalman filter | 9.52 | 11.59 | clearly worse |
+| İBB Sultangazi 1 | PM10 | +1 d | persistence 7.81 | no | persistence | 7.81 | 12.26 | clearly worse |
+| İBB Sultangazi 1 | PM10 | +2 d | persistence 9.5 | no | persistence | 9.5 | 13.81 | clearly worse |
+| İBB Sultangazi 2 | PM10 | +1 d | persistence 5.24 | no | persistence | 5.24 | 15.04 | clearly worse |
+| İBB Sultangazi 2 | PM10 | +2 d | persistence 6.03 | no | persistence | 6.03 | 17.04 | clearly worse |
+| SIM Ümraniye | PM2.5 | +1 d | persistence 3.67 | yes | linear MOS | 2.27 | 2.45 | worse, not clear |
+| SIM Ümraniye | PM2.5 | +2 d | persistence 4.34 | yes | linear MOS | 2.41 | 2.82 | clearly worse |
+| SIM Ümraniye | PM10 | +1 d | persistence 9.78 | yes | linear MOS | 7.11 | 7.74 | worse, not clear |
+| SIM Ümraniye | PM10 | +2 d | persistence 11.14 | yes | linear MOS | 7.54 | 8.62 | clearly worse |
+| SIM Ümraniye | NO2 | +1 d | persistence 9.4 | no | Kalman filter | 8.67 | 10.74 | clearly worse |
+| SIM Ümraniye | NO2 | +2 d | persistence 11.18 | no | Kalman filter | 9.26 | 12.38 | clearly worse |
+| İBB Ümraniye 1 | PM10 | +1 d | raw CAMS 7.76 | yes | Kalman filter | 6.33 | 6.54 | worse, not clear |
+| İBB Ümraniye 1 | PM10 | +2 d | raw CAMS 7.82 | no | Kalman filter | 6.46 | 7.16 | clearly worse |
+| İBB Ümraniye 1 | NO2 | +1 d | persistence 11.02 | yes | linear MOS | 6.63 | 6.92 | worse, not clear |
+| İBB Ümraniye 1 | NO2 | +2 d | persistence 13.68 | yes | linear MOS | 7.46 | 7.45 | better, not clear |
+| İBB Ümraniye 1 | O3 | +1 d | persistence 7.46 | no | Kalman filter | 7.41 | 9.03 | clearly worse |
+| İBB Ümraniye 1 | O3 | +2 d | persistence 7.76 | no | Kalman filter | 7.23 | 8.4 | clearly worse |
 
-### 4.2 Model skill
+### 4.3 Skill by pollutant
 
-Table 2 compares the model with the better of the two baselines for each series.
+Averaged over the 24 series, the method chosen per series had a skill of 20.9 % against persistence and 9.6 % against the Kalman filter, and the model alone 18.1 % and 6.3 % (Table 4). Over all series both gains against the Kalman filter were clear in the paired bootstrap (Table 4c). Per pollutant the picture is narrower (Tables 4b and 4c). For PM2.5 the chosen method gained 47.6 skill points over the Kalman filter, and for PM10 12.0 points, both clear. For NO2 neither the model nor the chosen method differed clearly from the Kalman filter. For ozone the model was clearly worse than the Kalman filter (−18.7 points), and the chosen method used the Kalman filter at all four ozone series. The Kalman filter itself was clearly better than persistence for NO2 and ozone, but not for PM10 or PM2.5. In short, the CAMS bias correction does the work for gases, and the statistical models add value only for particulate matter, where the linear MOS and the model both use the strong relation between CAMS and observed PM2.5.
 
-**Table 2.** Test year MAE (µg/m³). "Pooled" is trained on all 12 stations. "Held out" is trained without any pilot station. "Clear" means the 95 % bootstrap interval of the MAE difference lies below zero.
+**Table 4.** Overall skill, pooled run, 24 pilot series.
 
-| Station | Pollutant | Lead | Better baseline | Pooled | Held out | Clear, pooled | Clear, held out |
-|---|---|---|---|---|---|---|---|
-| SIM Sultangazi | PM2.5 | +1 d | 4.9 | 3.1 | 3.5 | yes | yes |
-| SIM Sultangazi | PM2.5 | +2 d | 6.1 | 3.6 | 3.9 | yes | yes |
-| SIM Sultangazi | PM10 | +1 d | 14.1 | 10.4 | 14.9 | yes | no |
-| SIM Sultangazi | PM10 | +2 d | 16.7 | 11.7 | 16.7 | yes | not clear |
-| SIM Sultangazi | NO2 | +1 d | 9.8 | 6.6 | 7.1 | yes | yes |
-| SIM Sultangazi | NO2 | +2 d | 12.0 | 7.0 | 7.7 | yes | yes |
-| SIM Sultangazi | O3 | +1 d | 13.9 | 10.3 | 10.7 | yes | yes |
-| SIM Sultangazi | O3 | +2 d | 14.0 | 11.0 | 11.5 | yes | yes |
-| İBB Sultangazi 1 | PM10 | +1 d | 7.9 | 8.7 | 12.6 | no | no |
-| İBB Sultangazi 1 | PM10 | +2 d | 9.5 | 10.4 | 13.9 | no | no |
-| İBB Sultangazi 2 | PM10 | +1 d | 5.3 | 6.5 | 15.0 | no | no |
-| İBB Sultangazi 2 | PM10 | +2 d | 6.0 | 6.1 | 17.2 | no | no |
-| SIM Ümraniye | PM2.5 | +1 d | 3.7 | 2.5 | 2.5 | yes | yes |
-| SIM Ümraniye | PM2.5 | +2 d | 4.4 | 2.9 | 2.9 | yes | yes |
-| SIM Ümraniye | PM10 | +1 d | 10.0 | 7.2 | 7.8 | yes | yes |
-| SIM Ümraniye | PM10 | +2 d | 11.2 | 8.1 | 8.6 | yes | yes |
-| SIM Ümraniye | NO2 | +1 d | 9.5 | 8.9 | 11.0 | not clear | no |
-| SIM Ümraniye | NO2 | +2 d | 11.2 | 10.5 | 12.8 | not clear | no |
-| İBB Ümraniye 1 | PM10 | +1 d | 7.8 (CAMS) | 6.6 | 6.8 | yes | yes |
-| İBB Ümraniye 1 | PM10 | +2 d | 7.8 (CAMS) | 7.3 | 7.3 | not clear | not clear |
-| İBB Ümraniye 1 | NO2 | +1 d | 11.2 | 7.1 | 7.0 | yes | yes |
-| İBB Ümraniye 1 | NO2 | +2 d | 13.8 | 8.1 | 7.4 | yes | yes |
-| İBB Ümraniye 1 | O3 | +1 d | 7.5 | 9.3 | 9.0 | no | no |
-| İBB Ümraniye 1 | O3 | +2 d | 7.8 | 9.6 | 8.4 | no | no |
+| Method | Mean skill vs persistence (%) | Mean skill vs Kalman filter (%) | Mean MAE, 24 series (µg/m³) |
+|---|---|---|---|
+| selected method | 20.9 | 9.6 | 7.33 |
+| model | 18.1 | 6.3 | 7.54 |
+| Kalman filter | 8.0 | 0.0 | 7.9 |
+| linear MOS | 1.0 | -10.4 | 8.93 |
+| bias corrected | 0.0 | -8.5 | 8.66 |
+| persistence | 0.0 | -19.1 | 9.42 |
+| raw CAMS | -147.0 | -164.4 | 21.61 |
 
-The better baseline is persistence unless marked CAMS.
+**Table 4b.** Mean skill against the Kalman filter by pollutant and lead (%).
 
-The pooled model beat both baselines in 18 of 24 series and was clearly better in 15. The held out model beat both in 15 of 24 and was clearly better in 13. At the national network stations the model reduced the persistence error by roughly 20 % to 40 %. For example, PM2.5 MAE at SIM Sultangazi fell from 4.9 to 3.1 µg/m³ (+1 d) and from 6.1 to 3.6 µg/m³ (+2 d), and NO2 MAE at İBB Ümraniye 1 fell from 11.2 to 7.1 µg/m³ (+1 d).
+| Pollutant | Lead | Series | Model | Linear MOS | Selected method |
+|---|---|---|---|---|---|
+| NO2 | +1 d | 3 | 3.4 | -9.4 | 1.5 |
+| NO2 | +2 d | 3 | -1.3 | -13.6 | -0.9 |
+| O3 | +1 d | 2 | -18.5 | -52.4 | 0.0 |
+| O3 | +2 d | 2 | -24.8 | -63.6 | 0.0 |
+| PM10 | +1 d | 5 | 11.2 | -8.6 | 11.1 |
+| PM10 | +2 d | 5 | 3.3 | -16.0 | -0.1 |
+| PM2.5 | +1 d | 2 | 45.7 | 46.6 | 46.6 |
+| PM2.5 | +2 d | 2 | 34.2 | 40.8 | 40.8 |
 
-Transfer to unseen stations worked for PM2.5, NO2 at Sultangazi and İBB Ümraniye 1, and ozone at SIM Sultangazi. It did not work for PM10 at SIM Sultangazi or NO2 at SIM Ümraniye, which lost their gain when the pilot stations were held out.
+**Table 4c.** Paired 7 day block bootstrap of skill differences, in points of skill against persistence. "Clear" means the 95 % interval excludes zero.
 
-The model failed at three series: PM10 at İBB Sultangazi 1 and 2, and ozone at İBB Ümraniye 1. All three had been flagged in the audit or baseline analysis. İBB Sultangazi 1 PM10 averaged only 9 µg/m³ from January to March 2026, İBB Ümraniye 1 ozone dropped to a 2026 mean of 19 µg/m³ against 30 to 36 µg/m³ in earlier years, and İBB Sultangazi 2 PM10 is unusually smooth from day to day (persistence MAE 5.3 µg/m³ against 14.1 at the national station in the same district). We interpret these failures as a mismatch between a model trained mostly on national network stations and series that are either faulty or differently processed, but we have not confirmed the cause.
+| Pollutant | Method | Against | Series | Gain (skill points) | 95 % interval | Clear |
+|---|---|---|---|---|---|---|
+| all | selected method | Kalman filter | 24 | 12.9 | 8.3 to 19.0 | yes |
+| all | model | Kalman filter | 24 | 10.1 | 5.0 to 16.9 | yes |
+| all | selected method | model | 24 | 2.8 | 0.5 to 5.0 | yes |
+| all | Kalman filter | persistence | 24 | 8.0 | -2.0 to 14.8 | no |
+| all | selected method | persistence | 24 | 20.9 | 15.1 to 25.1 | yes |
+| NO2 | selected method | Kalman filter | 6 | -0.4 | -4.0 to 4.3 | no |
+| NO2 | model | Kalman filter | 6 | 0.5 | -3.8 to 4.9 | no |
+| NO2 | selected method | model | 6 | -0.9 | -3.3 to 2.2 | no |
+| NO2 | Kalman filter | persistence | 6 | 27.5 | 20.6 to 33.0 | yes |
+| NO2 | selected method | persistence | 6 | 27.1 | 22.1 to 31.6 | yes |
+| O3 | selected method | Kalman filter | 4 | 0.0 | 0.0 to 0.0 | no |
+| O3 | model | Kalman filter | 4 | -18.7 | -25.8 to -11.2 | yes |
+| O3 | selected method | model | 4 | 18.7 | 11.2 to 25.8 | yes |
+| O3 | Kalman filter | persistence | 4 | 18.5 | 7.8 to 26.7 | yes |
+| O3 | selected method | persistence | 4 | 18.5 | 7.8 to 26.7 | yes |
+| PM10 | selected method | Kalman filter | 10 | 12.0 | 5.0 to 21.5 | yes |
+| PM10 | model | Kalman filter | 10 | 13.9 | 6.2 to 24.5 | yes |
+| PM10 | selected method | model | 10 | -1.8 | -5.8 to 1.5 | no |
+| PM10 | Kalman filter | persistence | 10 | -1.9 | -18.9 to 9.8 | no |
+| PM10 | selected method | persistence | 10 | 10.2 | 0.3 to 17.0 | yes |
+| PM2.5 | selected method | Kalman filter | 4 | 47.6 | 37.7 to 60.8 | yes |
+| PM2.5 | model | Kalman filter | 4 | 43.7 | 32.8 to 57.7 | yes |
+| PM2.5 | selected method | model | 4 | 4.0 | 0.3 to 7.7 | yes |
+| PM2.5 | Kalman filter | persistence | 4 | -7.0 | -24.3 to 6.0 | no |
+| PM2.5 | selected method | persistence | 4 | 40.7 | 33.4 to 47.6 | yes |
 
-### 4.3 Operational choice
+### 4.4 Choice of method per series
 
-For the forecast service the model is used where it clearly beat the better baseline (15 series), and the better baseline is used for the other 9. This choice was made with the test year, so the test year is no longer an independent check of the choice itself. It must be checked again on data from December 2026 onward.
+On the selection period the Kalman filter was chosen for 7 series, the linear MOS for 7, the model for 5, the running bias correction for 3 and persistence for 2. In the test year this choice beat persistence and raw CAMS in 20 of 24 series, matched or beat the test year's best reference in 14 of 24, and gave the highest mean skill of all methods (Table 4). It was also clearly better than the model alone over all series (2.8 skill points, 95 % interval 0.5 to 5.0). One choice failed: for PM10 at İBB Sultangazi 1 at +2 d the linear MOS was chosen (MAE 14.77 against 9.50 for persistence), most likely because of the instrument problem in early 2026.
 
-### 4.4 Prediction intervals
+### 4.5 Seasons
 
-Mean empirical coverage of the 80 % intervals in the test year was 86 % for PM2.5, 84 % for NO2, 81 % for ozone and 79 % for PM10. Coverage was lowest for PM10 at İBB Sultangazi 1 (68 %) and SIM Sultangazi (74 % to 76 %). The calibration months contain fewer high PM10 days than winter, so PM10 intervals were too narrow in winter. Mean interval widths were 10 to 13 µg/m³ for PM2.5, 21 to 34 for PM10, 23 to 32 for NO2 and 28 to 38 for ozone.
+The model had the lowest mean MAE in December to February (8.35 µg/m³, Kalman filter 9.64), and the chosen method in March to May (7.21, Kalman filter 8.22) and June to August (5.81, Kalman filter 5.98). The Kalman filter was lowest in September to November (7.80, chosen method 7.98) (Table 5a).
 
-### 4.5 Event skill at the WHO guideline levels
+**Table 5a.** Mean MAE by season (µg/m³), 24 pilot series.
 
-Using the WHO 2021 guideline levels as event thresholds, the model mostly reduced false alarms compared with persistence. At SIM Sultangazi, PM2.5 CSI rose from 0.69 (persistence) to 0.78 and FAR fell from 0.18 to 0.09. At İBB Ümraniye 1, NO2 CSI rose from 0.59 to 0.73. At these low thresholds events occur on most days (for example 281 of 354 days for PM2.5 at SIM Sultangazi), so event scores at the guideline level say little about warnings for rare high days. Ozone exceedances were too rare to score (9 days at SIM Sultangazi, none at İBB Ümraniye 1).
+| Season | selected method | model | Kalman filter | linear MOS | persistence |
+|---|---|---|---|---|---|
+| Dec to Feb | 8.39 | 8.35 | 9.64 | 10.86 | 10.63 |
+| Jun to Aug | 5.81 | 6.19 | 5.98 | 7.43 | 7.16 |
+| Mar to May | 7.21 | 7.36 | 8.22 | 8.85 | 9.06 |
+| Sep to Nov | 7.98 | 8.33 | 7.8 | 8.65 | 10.96 |
+
+### 4.6 High values
+
+No method was good at the highest values (Table 5b). With 442 values above the training 90th percentile in the 24 series, the threshold-weighted error at +1 d was lowest for the linear MOS (0.94), the model (0.98) and the chosen method (1.02), ahead of persistence (1.20) and the Kalman filter (1.31). The event scores order the methods differently. The Kalman filter detected the most exceedances (POD 0.62, FAR 0.40, SEDI 0.64), while the chosen method detected 0.53 with fewer false alarms (FAR 0.35), and the model 0.49. Methods that are smoother and closer to the median have lower threshold-weighted error but miss more events. This agrees with Petetin et al. (2022) for CAMS ozone. Raw CAMS detected only 14 % of exceedances. The model's 90th percentile had a mean pinball loss of 1.86 at +1 d and 2.16 at +2 d.
+
+**Table 5b.** High values above the station's training 90th percentile, test year, 24 series summed. twAE is the threshold-weighted absolute error (µg/m³ averaged over all days). SEDI is averaged over series.
+
+| Lead | Method | Mean twAE | Events | Hits | False alarms | POD | FAR | Mean SEDI |
+|---|---|---|---|---|---|---|---|---|
+| +1 d | linear MOS | 0.94 | 442 | 167 | 81 | 0.38 | 0.33 | 0.6 |
+| +1 d | model | 0.98 | 442 | 216 | 100 | 0.49 | 0.32 | 0.59 |
+| +1 d | selected method | 1.02 | 442 | 235 | 129 | 0.53 | 0.35 | 0.59 |
+| +1 d | persistence | 1.2 | 442 | 237 | 203 | 0.54 | 0.46 | 0.55 |
+| +1 d | Kalman filter | 1.31 | 442 | 272 | 181 | 0.62 | 0.4 | 0.64 |
+| +1 d | bias corrected | 1.37 | 442 | 254 | 202 | 0.57 | 0.44 | 0.63 |
+| +1 d | raw CAMS | 2.66 | 442 | 64 | 407 | 0.14 | 0.86 | 0.54 |
+| +2 d | linear MOS | 1.02 | 442 | 132 | 76 | 0.3 | 0.37 | 0.58 |
+| +2 d | model | 1.03 | 442 | 182 | 93 | 0.41 | 0.34 | 0.51 |
+| +2 d | selected method | 1.09 | 442 | 197 | 141 | 0.45 | 0.42 | 0.59 |
+| +2 d | Kalman filter | 1.3 | 442 | 259 | 197 | 0.59 | 0.43 | 0.63 |
+| +2 d | bias corrected | 1.37 | 442 | 235 | 209 | 0.53 | 0.47 | 0.59 |
+| +2 d | persistence | 1.4 | 442 | 201 | 241 | 0.45 | 0.55 | 0.33 |
+| +2 d | raw CAMS | 2.6 | 442 | 57 | 398 | 0.13 | 0.87 | 0.5 |
+
+### 4.7 Prediction intervals
+
+Mean empirical coverage of the model's 80 % intervals in the test year was 86 % for PM2.5, 84 % for NO2, 81 % for ozone and 80 % for PM10. Coverage was lowest for PM10 at İBB Sultangazi 1 (69 % to 72 %) and SIM Sultangazi (72 % at +1 d). The calibration months contain fewer high PM10 days than winter, so PM10 intervals were too narrow in winter. Mean interval widths were about 11 µg/m³ for PM2.5, 28 for PM10, 27 for NO2 and 34 for ozone. The reference methods have no intervals yet.
+
+### 4.8 Event skill at the WHO guideline levels
+
+At the WHO 2021 guideline levels events occur on most days (281 of 354 days for PM2.5 at SIM Sultangazi), so these scores say little about warnings for rare high days. For that series the CSI was 0.70 for persistence, 0.71 for the Kalman filter, 0.80 for the model and 0.83 for the linear MOS. Ozone exceedances were too rare to score.
 
 ---
 
@@ -231,7 +383,7 @@ The first target group is adults with asthma or COPD who live or work in the two
 
 Each pollutant receives a level from its forecast daily value. The worst pollutant sets the level of the day, and a district takes the highest level among its stations.
 
-**Table 3.** Draft alert levels (µg/m³, daily mean, ozone as highest 8 hour mean).
+**Table 6.** Draft alert levels (µg/m³, daily mean, ozone as highest 8 hour mean).
 
 | Level | Name | PM2.5 | PM10 | NO2 | O3 |
 |---|---|---|---|---|---|
@@ -246,20 +398,24 @@ Level 1 is shown in the app but does not trigger a push notification, because it
 
 ### 5.3 Test year frequency and verification
 
-In the test year the observed share of level 2 or higher days was 4 % in Sultangazi (14 days) and 16 % in Ümraniye (57 days, one of them level 3). Almost all were NO2 days with a daily mean above 60 µg/m³, clustered in autumn and winter.
+Forecasts came from the method chosen per series on the selection period. In the test year the observed share of level 2 or higher days was 4 % in Sultangazi (14 days) and 15 % in Ümraniye (56 days at level 2 and 1 at level 3). Almost all were NO2 days with a daily mean above 60 µg/m³, clustered in autumn and winter. The forecasts gave level 2 less often than it occurred (2 % and 8 % of days at +1 d), because every method underestimates high days.
 
-**Table 4.** Verification of the level 2 or higher push alert, test year, district level.
+**Table 7.** Verification of the level 2 or higher push alert, test year, lead +1 d. A district takes the highest level among its stations. Brackets give 95 % Wilson intervals. The upper bound rule uses the model's 80 % interval where the model is the chosen method, and the median elsewhere.
 
-| District | Lead | Rule | Event days | Hits | Misses | False alarms | POD | FAR |
-|---|---|---|---|---|---|---|---|---|
-| Sultangazi | +1 d | median | 14 | 4 | 10 | 1 | 0.29 | 0.20 |
-| Sultangazi | +1 d | upper 80 % bound | 14 | 12 | 2 | 43 | 0.86 | 0.78 |
-| Sultangazi | +2 d | median | 14 | 4 | 10 | 2 | 0.29 | 0.33 |
-| Ümraniye | +1 d | median | 57 | 29 | 28 | 21 | 0.51 | 0.42 |
-| Ümraniye | +1 d | upper 80 % bound | 57 | 39 | 18 | 49 | 0.68 | 0.56 |
-| Ümraniye | +2 d | median | 57 | 24 | 33 | 23 | 0.42 | 0.49 |
+| District | Forecast | Rule | Event days | Hits | Misses | False alarms | POD (95 % interval) | FAR (95 % interval) | SEDI |
+|---|---|---|---|---|---|---|---|---|---|
+| Sultangazi | CAMS Kalman filter everywhere | median forecast | 14 | 7 | 7 | 7 | 0.5 (0.27 to 0.73) | 0.5 (0.27 to 0.73) | 0.73 |
+| Sultangazi | model everywhere | median forecast | 14 | 3 | 11 | 3 | 0.21 (0.08 to 0.48) | 0.5 (0.19 to 0.81) | 0.53 |
+| Sultangazi | persistence everywhere | median forecast | 14 | 4 | 10 | 6 | 0.29 (0.12 to 0.55) | 0.6 (0.31 to 0.83) | 0.55 |
+| Sultangazi | selected method | median forecast | 14 | 3 | 11 | 3 | 0.21 (0.08 to 0.48) | 0.5 (0.19 to 0.81) | 0.53 |
+| Sultangazi | selected method | upper 80 % bound | 14 | 11 | 3 | 38 | 0.79 (0.52 to 0.92) | 0.78 (0.64 to 0.87) | 0.83 |
+| Ümraniye | CAMS Kalman filter everywhere | median forecast | 57 | 27 | 30 | 21 | 0.47 (0.35 to 0.6) | 0.44 (0.31 to 0.58) | 0.6 |
+| Ümraniye | model everywhere | median forecast | 57 | 17 | 40 | 8 | 0.3 (0.2 to 0.43) | 0.32 (0.17 to 0.52) | 0.53 |
+| Ümraniye | persistence everywhere | median forecast | 57 | 31 | 26 | 27 | 0.54 (0.42 to 0.67) | 0.47 (0.34 to 0.59) | 0.64 |
+| Ümraniye | selected method | median forecast | 57 | 20 | 37 | 8 | 0.35 (0.24 to 0.48) | 0.29 (0.15 to 0.47) | 0.58 |
+| Ümraniye | selected method | upper 80 % bound | 57 | 30 | 27 | 39 | 0.53 (0.4 to 0.65) | 0.56 (0.45 to 0.68) | 0.57 |
 
-Warning on the median forecast keeps false alarms low but misses most high days in Sultangazi. Warning when the upper bound of the interval reaches level 2 catches most high days but makes most warnings false. The demo version uses the median for push alerts and shows the upper bound in the app as "possible high". The balance between misses and false alarms is a clinical and ethical decision, and we leave it to clinical review.
+Warning on the median of the chosen method keeps false alarms low but misses most high days: 11 of 14 in Sultangazi and 37 of 57 in Ümraniye. The Kalman filter everywhere caught 7 of 14 and 27 of 57, and persistence 4 and 31, both with more false alarms. Warning on the upper bound catches 11 of 14 in Sultangazi, but most warnings are then false. The Kalman result was found on the test year and is not used to change the frozen rule. It will be scored beside the chosen method in the prospective test. With 14 events in Sultangazi the intervals are wide, so these results show the trade-off but cannot rank the methods reliably. The balance between misses and false alarms is a clinical and ethical decision, and we leave it to clinical review. The demo version uses the median for push alerts and shows the upper bound in the app as "possible high".
 
 ---
 
@@ -267,28 +423,32 @@ Warning on the median forecast keeps false alarms low but misses most high days 
 
 ### 6.1 What the results show
 
-The results support a simple physical and statistical picture. CAMS carries information about the weather and transport that drive day to day changes, which persistence lacks. Station observations carry information about local emissions and local chemistry that a 10 km grid lacks. A model that combines the two reduces error beyond either source alone. The size of the CAMS biases (NO2 and PM10 too low, ozone too high) is consistent with grid dilution of traffic emissions and with ozone titration by nitric oxide near roads.
+CAMS carries information about the weather and transport that drive day to day changes, which persistence lacks. Station observations carry information about local emissions and local chemistry that a 10 km grid lacks. The size of the CAMS biases (NO2 and PM10 too low, ozone too high) is consistent with grid dilution of traffic emissions and with ozone titration by nitric oxide near roads. Because these biases change slowly, a running mean or Kalman filter estimate of the recent CAMS error removes most of them. This explains why the Kalman filter, which needs no training data, is such a strong reference.
 
-The pooled design without station identifiers is a deliberate choice for a city where most districts have no PM2.5 monitor. The held out experiment shows that this transfer works for some pollutants and not others. PM10 depends more on local sources such as construction, road dust and resuspension, which a pooled model cannot learn without local data.
+The statistical models add value beyond this only for particulate matter. For PM2.5 the linear MOS and the model both gained more than 40 skill points over the Kalman filter, for PM10 about 12, and for NO2 and ozone nothing. For gases the CAMS bias is the main error and the Kalman filter removes it. For particles the relation between CAMS and the observations is strong but not a simple offset, and a regression captures it. Three reasons for the modest result of the gradient boosting model are likely. First, the model does not see the recent CAMS error that the Kalman filter uses. An exploratory run on the selection period only, never the test year, added the Kalman filter bias estimate as an input and increased the number of series where the model beat the best reference. Second, the absolute error loss targets the median, which pulls forecasts towards typical days and lowers the detection of exceedances. Third, the training data cover only 21 months at 12 stations, far less than the roughly 1,500 European stations used by Bertrand et al. (2023).
+
+The pooled design without station identifiers is a deliberate choice for a city where most districts have no PM2.5 monitor. Against the stronger references, however, transfer to unseen stations is weak. PM10 depends more on local sources such as construction, road dust and resuspension, which a pooled model cannot learn without local data.
 
 ### 6.2 Uncertainty and robustness
 
-Several features of the evaluation limit how far the numbers can be trusted.
+1. **Test year reuse.** The test year was looked at while the method set was redesigned. The protocol is now frozen, and only the prospective test from December 2026 onward is free of this.
+2. **One test year.** All scores come from a single year. Interannual variation in meteorology and emissions may change them.
+3. **Few high days.** There were only 14 level 2 days in Sultangazi, and the 95 % interval of the POD runs from 0.08 to 0.48.
+4. **Selection on 11 months.** The method per series was chosen on January to November 2025 with a model fitted on 2024 only. A choice on a short period can fail, as it did for PM10 at İBB Sultangazi 1.
+5. **Best reference picked on the test year.** The comparison with the best reference per series favours the references. The mean skill and the paired test over all series (Tables 4 and 4c) avoid this.
+6. **Uncleaned data.** Stuck sensors, zero runs and the flagged 2026 periods remain in both training and test data.
+7. **Location approximation.** National network stations use the CAMS cell of a nearby municipality station.
+8. **Interval calibration.** The intervals were calibrated on two autumn months, are too narrow for PM10 in winter, and exist only for the model.
 
-1. **One test year.** All scores come from a single year. Interannual variation in meteorology and emissions may change them.
-2. **Few high days.** There were only 14 level 2 days in Sultangazi. POD and FAR values for the push alert therefore carry wide uncertainty that we have not yet quantified.
-3. **Model selection on the test year.** The rule that chooses between model and baseline per series was set with the test year, which makes the reported operational skill optimistic.
-4. **Uncleaned data.** Stuck sensors, zero runs and the flagged 2026 periods remain in both training and test data. This may lower the measured skill or, where faults persist, make persistence look better than it is.
-5. **Location approximation.** National network stations use the CAMS cell of a nearby municipality station. At 10 km resolution this is unlikely to change the cell in most cases, but it is unverified.
-6. **Interval calibration.** The intervals were calibrated on two autumn months and are too narrow for PM10 in winter.
+### 6.3 Related work and originality
 
-### 6.3 Related work
+Our methods are not new. Running mean and Kalman filter corrections of air quality forecasts are long established (Delle Monache et al., 2006, Kang et al., 2008, and Djalalova et al., 2015), gradient boosting corrections of chemical transport models have been shown globally (Ivatt and Evans, 2020) and for the CAMS regional ensemble in Europe (Bertrand et al., 2023). The CAMS station product itself is a statistical post-processing of the ensemble (Colette et al., 2025). Statistical corrections of CAMS with calibrated uncertainty have been shown in Italy (Casciaro et al., 2022, preprint, and Riccio and Chianese, 2024). Probabilistic post-processing of ensembles by ensemble model output statistics (Gneiting et al., 2005) and forecast combination (Wang et al., 2023) are standard, and we have not yet applied them. The trade-off between average error and exceedance detection is known (Petetin et al., 2022). Global learned models such as Aurora (Bodnar et al., 2025) improve the gridded forecast at coarser resolution. Earlier Istanbul studies forecast pollutant levels with machine learning at single sites or explained them with interpretable models (Kaya and Gündüz Öğüdücü, 2020, AL-Rousan et al., 2025, Birinci et al., 2026, and Mutlu, 2026), without operational issue times or CAMS references.
 
-Model output statistics has long been used to correct numerical weather and air quality forecasts at stations (Wilks, 2019). CAMS applies a similar correction for European stations, but not for Türkiye. Global learned models such as Aurora (Bodnar et al., 2024) improve the gridded forecast itself, at coarser resolution. Our contribution is narrower: an open, reproducible station level correction for Istanbul, scored against fair baselines, with calibrated intervals and a direct link to draft health alert levels.
+The contribution of this work lies elsewhere. To our knowledge it is the first open and reproducible post-processing of CAMS at Istanbul stations, a region outside the CAMS station product. It joins the national and municipal networks after a documented audit that explains where forecasting fails. It scores a machine learning model against the standard corrections at an issue time when all inputs are guaranteed, chooses the method per series without the test year, tests skill per pollutant over all series, scores high values without the forecaster's dilemma, and freezes the protocol for a prospective test. It also links the forecast to draft alert levels for a defined risk group. The Ministry of Environment, Urbanisation and Climate Change runs a WRF and CMAQ modelling system, but we found no public, verified station forecast from it.
 
 ### 6.4 Health communication
 
-Evidence on whether air quality alerts change behaviour or health outcomes is mixed, and alerts can have unintended effects such as anxiety or extra emergency visits [references to be added]. For this reason the alert rules are framed as drafts, every message carries a "Draft, pending clinical review" label, and nine specific questions are prepared for clinical reviewers, including daily versus hourly thresholds, push levels and the acceptable rate of false alarms. The system is not a medical device.
+Evidence on whether air quality alerts improve health is mixed. In Toronto, alerts were followed by about 25 % fewer asthma emergency visits but showed no clear effect on other cardiovascular or respiratory outcomes (Chen et al., 2018). In Wales, people at high risk who received personal alerts had more emergency attendances and respiratory admissions than a comparison group (Lyons et al., 2016). A Cochrane review of personal interventions for people with long-term respiratory conditions rated the evidence on alerts as very low certainty and found no trial that measured exacerbations or quality of life (Janjua et al., 2021). Alerts do change behaviour: smog alerts in Los Angeles reduced outdoor activity (Neidell, 2009). For this reason the alert rules are framed as drafts, every message carries a "Draft, pending clinical review" label, and nine specific questions are prepared for clinical reviewers, including daily versus hourly thresholds, push levels and the acceptable rate of false alarms. The system is not a medical device. Any future use with patients should include an evaluation of behaviour and health care use, not only of forecast skill.
 
 ---
 
@@ -297,7 +457,10 @@ Evidence on whether air quality alerts change behaviour or health outcomes is mi
 - Only 5 of 13 national network stations in Istanbul measure PM2.5, and the municipality network measures none. PM2.5 results rest on 4 training stations.
 - Only 12 of the available stations were used. The remaining municipality stations were not included in this version.
 - No weather forecast input was used. Boundary layer height, wind and stability, which theory identifies as key drivers, enter only through CAMS.
-- Forecasts are at station locations. District maps require a method to fill the space between stations, and districts without a station will have higher uncertainty.
+- The model does not yet use the recent CAMS error as an input, and it is fitted for the median, not for high days.
+- Only the CAMS ensemble median was used. The individual ensemble members, which would allow a probabilistic correction, were not.
+- Forecasts are at station locations. District levels take the highest station level and are not a validated spatial product.
+- The test year was used during the redesign of the method set. Only the prospective test will give an unbiased estimate.
 - The CAMS archive restricts the comparison to about three years, and the model period does not include a full repeat of rare episode types.
 - The alert rules have not been reviewed by clinicians or tested with patients, and have not been compared with the national air quality index bands.
 
@@ -305,15 +468,15 @@ Evidence on whether air quality alerts change behaviour or health outcomes is mi
 
 ## 8. Conclusions and next steps
 
-A gradient boosting correction of the CAMS regional forecast with recent station observations beat both persistence and raw CAMS in most station, pollutant and lead combinations in a full test year in two Istanbul districts, with roughly calibrated 80 % intervals. The method is light, uses only open data and runs in about a minute. Its failures coincide with station series that the data audit had already flagged, which underlines that data quality limits forecast quality.
+The draft warning, as it stands, misses most high pollution days: one day ahead it caught 3 of 14 in Sultangazi and 20 of 57 in Ümraniye. Correcting the CAMS regional forecast with recent station observations removes most of its large bias at Istanbul stations, and a simple Kalman filter bias correction does most of this work. Statistical post-processing adds clear value beyond the Kalman filter only for particulate matter, by about 48 skill points for PM2.5 and 12 for PM10. For NO2 and ozone it adds nothing. Choosing the method per series on an earlier period, without the test year, gave the highest mean skill. Data quality limits forecast quality: the worst series are those the audit flagged. All results are for monitoring stations, not for districts.
 
-Planned next steps are: clean the station data and retrain, add the remaining municipality stations with a network flag, add weather forecast inputs for boundary layer height, wind and stability, obtain the true coordinates of national network stations, calibrate intervals by season, rescore on data from December 2026 onward, and complete clinical review of the alert levels and messages before any use with patients.
+The protocol is frozen as of 20 December 2026 (`docs/08-frozen-protocol.md`). The frozen methods will be scored on target days from 1 December 2026, first after 28 February 2027 and in full after 30 November 2027. Planned methods, to be scored beside the frozen ones, are: ensemble model output statistics on the CAMS ensemble members, an equal weight combination of the corrections, a rolling window linear MOS, the recent CAMS error, station type and weather forecasts as model inputs, a loss that weights high values, cleaned station data, and adaptive calibration of the intervals. Clinical review of the alert levels and messages is needed before any use with patients.
 
 ---
 
 ## Data and code availability
 
-All code is in the project repository: data download and audit scripts, baselines (`pipeline/baselines.py`), model training (`pipeline/train_model.py`) and alert rules (`pipeline/alert_rules.py`). Score tables are in `data/processed/baselines/`, `data/processed/model/` and `data/processed/alerts/`. CAMS and ERA5 data are available from the Copernicus Atmosphere and Climate Data Stores under the Copernicus licence. Station data are available from the national monitoring network download page and the Istanbul Metropolitan Municipality open data portal. [Repository link to be added.]
+All code is in the project repository: data download and audit scripts, reference forecasts (`pipeline/baselines.py`, `pipeline/reference_forecasts.py`), model training, method selection and verification (`pipeline/train_model.py`, `pipeline/verification.py`), alert rules (`pipeline/alert_rules.py`) and the result tables (`pipeline/make_tables.py`, `docs/tables.md`). Score tables are in `data/processed/baselines/`, `data/processed/model/` and `data/processed/alerts/`. CAMS and ERA5 data are available from the Copernicus Atmosphere and Climate Data Stores under the Copernicus licence. Station data are available from the national monitoring network download page and the Istanbul Metropolitan Municipality open data portal. [Repository link to be added.]
 
 ## Author contributions
 
@@ -331,29 +494,85 @@ This work contains modified Copernicus Atmosphere Monitoring Service and Coperni
 
 ## References
 
+AL-Rousan, N., Al-Najjar, H. and Elhaty, I. A. (2025). Machine learning framework for forecasting air pollution: Evaluating seasonal and climatic influences in Istanbul, Turkey. *PLOS ONE*. https://doi.org/10.1371/journal.pone.0330716
+
 Arya, S. P. (2001). *Introduction to Micrometeorology*, 2nd ed. Academic Press, San Diego.
 
-Bodnar, C., Bruinsma, W. P., Lucic, A., et al. (2024). Aurora: A foundation model of the atmosphere. arXiv:2405.13063.
+Bertrand, J.-M., Meleux, F., Ung, A., Descombes, G. and Colette, A. (2023). Technical note: Improving the European air quality forecast of the Copernicus Atmosphere Monitoring Service using machine learning techniques. *Atmospheric Chemistry and Physics*, 23, 5317 to 5333. https://doi.org/10.5194/acp-23-5317-2023
+
+Birinci, E., Ekmekcioğlu, Ö., Ozdemir, H., et al. (2026). Interpretable machine learning framework for air quality prediction in Istanbul using Shapley additive explanations (SHAP). *Stochastic Environmental Research and Risk Assessment*, 40, 37. https://doi.org/10.1007/s00477-026-03168-4
+
+Bodnar, C., Bruinsma, W. P., Lucic, A., et al. (2025). A foundation model for the Earth system. *Nature*, 641, 1180 to 1187. https://doi.org/10.1038/s41586-025-09005-y
+
+Casciaro, G., Cavaiola, M. and Mazzino, A. (2022). Calibrating the CAMS European multi-model air quality forecasts for regional air pollution monitoring. Preprint, arXiv:2201.13355. https://arxiv.org/abs/2201.13355
+
+Chen, H., Li, Q., Kaufman, J. S., Wang, J., Copes, R., Su, Y. and Benmarhnia, T. (2018). Effect of air quality alerts on human health: a regression discontinuity analysis in Toronto, Canada. *The Lancet Planetary Health*, 2(1), e19 to e26. https://doi.org/10.1016/S2542-5196(17)30185-7
+
+Colette, A., et al. (2025). Copernicus Atmosphere Monitoring Service, Regional Air Quality Production System v1.0. *Geoscientific Model Development*, 18, 6835 to 6883. https://doi.org/10.5194/gmd-18-6835-2025
+
+Delle Monache, L., Nipen, T., Deng, X., Zhou, Y. and Stull, R. (2006). Ozone ensemble forecasts: 2. A Kalman filter predictor bias correction. *Journal of Geophysical Research*, 111, D05308. https://doi.org/10.1029/2005JD006311
+
+Djalalova, I., Delle Monache, L. and Wilczak, J. (2015). PM2.5 analog forecast and Kalman filter post-processing for the Community Multiscale Air Quality (CMAQ) model. *Atmospheric Environment*. https://doi.org/10.1016/j.atmosenv.2015.02.021
+
+ECMWF (2026). CAMS Regional: European air quality analysis and forecast data documentation (availability schedule). https://confluence.ecmwf.int/spaces/CKB/pages/202173092/CAMS+Regional+European+air+quality+analysis+and+forecast+data+documentation
 
 European Environment Agency (2024). European Air Quality Index. https://airindex.eea.europa.eu/AQI
 
-Hersbach, H., Bell, B., Berrisford, P., Hirahara, S., Horányi, A., Muñoz-Sabater, J., et al. (2020). The ERA5 global reanalysis. *Quarterly Journal of the Royal Meteorological Society*, 146(730), 1999 to 2049.
+Ferro, C. A. T. and Stephenson, D. B. (2011). Extremal dependence indices: improved verification measures for deterministic forecasts of rare binary events. *Weather and Forecasting*, 26, 699 to 713. https://ore.exeter.ac.uk/repository/handle/10871/8521
+
+Gneiting, T., Raftery, A. E., Westveld, A. H. and Goldman, T. (2005). Calibrated probabilistic forecasting using ensemble model output statistics and minimum CRPS estimation. *Monthly Weather Review*, 133, 1098 to 1118. https://sites.stat.washington.edu/raftery/Research/PDF/gneiting2005.pdf
+
+Hersbach, H., Bell, B., Berrisford, P., Hirahara, S., Horányi, A., Muñoz-Sabater, J., et al. (2020). The ERA5 global reanalysis. *Quarterly Journal of the Royal Meteorological Society*, 146(730), 1999 to 2049. https://doi.org/10.1002/qj.3803
 
 Holton, J. R. and Hakim, G. J. (2012). *An Introduction to Dynamic Meteorology*, 5th ed. Academic Press, Oxford.
 
+Ivatt, P. D. and Evans, M. J. (2020). Improving the prediction of an atmospheric chemistry transport model using gradient-boosted regression trees. *Atmospheric Chemistry and Physics*, 20, 8063 to 8082. https://doi.org/10.5194/acp-20-8063-2020
+
+Janjua, S., Powell, P., Atkinson, R., Stovold, E. and Fortescue, R. (2021). Individual-level interventions to reduce personal exposure to outdoor air pollution and their effects on people with long-term respiratory conditions. *Cochrane Database of Systematic Reviews*. https://doi.org/10.1002/14651858.CD013441.pub2
+
 Jolliffe, I. T. and Stephenson, D. B. (eds.) (2012). *Forecast Verification: A Practitioner's Guide in Atmospheric Science*, 2nd ed. Wiley, Chichester.
 
-Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *The Annals of Statistics*, 17(3), 1217 to 1241.
+Kanakidou, M., Mihalopoulos, N., Kindap, T., et al. (2011). Megacities as hot spots of air pollution in the East Mediterranean. *Atmospheric Environment*, 45, 1223 to 1235. https://doi.org/10.1016/j.atmosenv.2010.11.048
 
-Marécal, V., Peuch, V.-H., Andersson, C., et al. (2015). A regional air quality forecasting system over Europe: the MACC-II daily ensemble production. *Geoscientific Model Development*, 8, 2777 to 2813.
+Kang, D., Mathur, R., Rao, S. T. and Yu, S. (2008). Bias adjustment techniques for improving ozone air quality forecasts. *Journal of Geophysical Research: Atmospheres*, 113. https://doi.org/10.1029/2008JD010151
+
+Kapoor, S. and Narayanan, A. (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns*, 4(9). https://pmc.ncbi.nlm.nih.gov/articles/PMC10499856
+
+Kaya, K. and Gündüz Öğüdücü, Ş. (2020). Deep flexible sequential (DFS) model for air pollution forecasting. *Scientific Reports*, 10. https://doi.org/10.1038/s41598-020-60102-6
+
+Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *The Annals of Statistics*, 17(3), 1217 to 1241. https://doi.org/10.1214/aos/1176347265
+
+Lerch, S., Thorarinsdottir, T. L., Ravazzolo, F. and Gneiting, T. (2017). Forecaster's dilemma: extreme events and forecast evaluation. *Statistical Science*, 32(1), 106 to 127. https://doi.org/10.1214/16-STS588
+
+Lyons, R. A., Rodgers, S. E., Thomas, S., et al. (2016). Effects of an air pollution personal alert system on health service usage in a high-risk general population: a quasi-experimental study using linked data. *Journal of Epidemiology and Community Health*. https://doi.org/10.1136/jech-2016-207222
+
+Marécal, V., Peuch, V.-H., Andersson, C., et al. (2015). A regional air quality forecasting system over Europe: the MACC-II daily ensemble production. *Geoscientific Model Development*, 8, 2777 to 2813. https://doi.org/10.5194/gmd-8-2777-2015
+
+Mutlu, A. (2026). Machine learning-based approaches to forecast PM in the Istanbul metropolitan area. *Journal of Ambient Intelligence and Smart Environments*, 18(2), 214 to 233. https://doi.org/10.1177/18761364261422912
+
+Neidell, M. (2009). Information, avoidance behavior, and health: the effect of ozone on asthma hospitalizations. *Journal of Human Resources*, 44(2), 450 to 478. https://doi.org/10.3368/jhr.44.2.450
+
+Orellano, P., Reynoso, J., Quaranta, N., Bardach, A. and Ciapponi, A. (2020). Short-term exposure to particulate matter (PM10 and PM2.5), nitrogen dioxide (NO2), and ozone (O3) and all-cause and cause-specific mortality: systematic review and meta-analysis. *Environment International*, 142, 105876. https://doi.org/10.1016/j.envint.2020.105876
 
 Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., et al. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research*, 12, 2825 to 2830.
 
+Petetin, H., Bowdalo, D., Bretonnière, P.-A., et al. (2022). Model output statistics (MOS) applied to Copernicus Atmospheric Monitoring Service (CAMS) O3 forecasts: trade-offs between continuous and categorical skill scores. *Atmospheric Chemistry and Physics*, 22, 11603. https://doi.org/10.5194/acp-22-11603-2022
+
+Riccio, A. and Chianese, E. (2024). Technical note: Accurate, reliable, and high-resolution air quality predictions by improving the Copernicus Atmosphere Monitoring Service using a novel statistical post-processing method. *Atmospheric Chemistry and Physics*, 24, 1673 to 1689. https://doi.org/10.5194/acp-24-1673-2024
+
 Romano, Y., Patterson, E. and Candès, E. (2019). Conformalized quantile regression. *Advances in Neural Information Processing Systems*, 32.
+
+Tashman, L. J. (2000). Out-of-sample tests of forecasting accuracy: an analysis and review. *International Journal of Forecasting*, 16(4), 437 to 450. https://ideas.repec.org/a/eee/intfor/v16y2000i4p437-450.html
+
+Unal, Y. S., Toros, H., Deniz, A. and Incecik, S. (2011). Influence of meteorological factors and emission sources on spatial and temporal variations of PM10 concentrations in Istanbul metropolitan area. *Atmospheric Environment*, 45(31), 5504 to 5513. https://doi.org/10.1016/j.atmosenv.2011.06.039
+
+Wang, X., Hyndman, R. J., Li, F. and Kang, Y. (2023). Forecast combinations: an over 50-year review. *International Journal of Forecasting*, 39(4), 1518 to 1547. https://econpapers.repec.org/RePEc:eee:intfor:v:39:y:2023:i:4:p:1518-1547
 
 Wilks, D. S. (2019). *Statistical Methods in the Atmospheric Sciences*, 4th ed. Elsevier, Amsterdam.
 
 World Health Organization (2021). *WHO global air quality guidelines: particulate matter (PM2.5 and PM10), ozone, nitrogen dioxide, sulfur dioxide and carbon monoxide*. World Health Organization, Geneva.
+
+Zheng, X., Ding, H., Jiang, L., et al. (2015). Association between air pollutants and asthma emergency room visits and hospital admissions in time series studies: a systematic review and meta-analysis. *PLOS ONE*, 10(9), e0138146. https://doi.org/10.1371/journal.pone.0138146
 
 **Course notes cited by title only:** "AI for Climate Action" (MIT 6.S891, Spring 2026), lecture "Benchmarks and Evaluation". "MTO 311E" course notes on homogeneity and trend analysis. "MTO 426E Micrometeorology" lecture notes.
 

@@ -6,7 +6,7 @@ const POL_NAMES = { pm25: "PM2.5", pm10: "PM10", no2: "NO2", o3: "O3 (8 h)" };
 const LEVEL_NAMES = ["Low", "Moderate", "High", "Very high"];
 const LEVEL_VARS = ["--good", "--warning", "--serious", "--critical"];
 const LEVEL_ICONS = ["●", "▲", "◆", "✖"];
-const METHOD_NAMES = { model: "model", persistence: "persistence baseline", "raw CAMS": "raw CAMS baseline" };
+const METHOD_NAMES = { model: "gradient boosting model", persistence: "persistence baseline", "raw CAMS": "raw CAMS baseline", "CAMS bias corrected": "CAMS with 30 day bias correction", "CAMS Kalman filter": "CAMS with Kalman filter bias correction", "linear MOS": "linear correction of CAMS (MOS)" };
 // Draft messages, pending clinical review (docs/07-alert-rules.md, section 4).
 const MESSAGES = [
   "Air quality is expected to be good. Enjoy your usual activities.",

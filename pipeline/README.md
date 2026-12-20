@@ -23,7 +23,9 @@ Run every script from the repository root. See `docs/04-data-sources.md` for the
 | `extract_cams_points.py` | CAMS forecast at station locations, one small table |
 | `baselines.py` | Scores persistence and raw CAMS for the pilot stations (step 5) |
 | `train_model.py` | Trains and tests the day +1 and +2 forecast model, with intervals (step 6) |
+| `verification.py` | Shared scores: skill per pollutant, paired block bootstrap over all series, threshold-weighted error, SEDI, Wilson intervals |
 | `alert_rules.py` | Turns forecasts into draft alert levels and tests them on the test year (step 7) |
+| `make_tables.py` | Writes all result tables to `docs/tables.md` from the score files |
 | `export_dashboard.py` | Writes the data file for the map dashboard (step 8) |
 | `config.py`, `gridtools.py`, `stations.py` | Shared settings and helpers |
 
