@@ -77,7 +77,7 @@ def cams_runs(days: list[date]) -> pd.DataFrame:
     frames = []
     for d0 in days:
         out_dir = LIVE / "cams" / f"{d0:%Y-%m-%d}"
-        files = sorted(out_dir.glob("ENS_FORECAST_*.nc"))
+        files = sorted(out_dir.glob("ENS_FORECAST*.nc"))
         if not files:
             out_dir.mkdir(parents=True, exist_ok=True)
             tmp = out_dir / "download.zip"
@@ -90,7 +90,7 @@ def cams_runs(days: list[date]) -> pd.DataFrame:
             except Exception as err:  # the run may not be published yet
                 print(f"  CAMS {d0}: {err}")
                 continue
-            files = [f for f in unzip_if_needed(tmp, out_dir) if f.name.startswith("ENS_FORECAST_")]
+            files = [f for f in unzip_if_needed(tmp, out_dir) if f.name.startswith("ENS_FORECAST")]
         for f in files:
             with xr.open_dataset(f, decode_times=False) as ds:
                 lat, lon = ds["latitude"].values, ds["longitude"].values
