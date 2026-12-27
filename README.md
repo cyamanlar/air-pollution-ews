@@ -1,6 +1,6 @@
 # Istanbul Air Pollution Early Warning System
 
-An open project to forecast daily air pollution at monitoring stations in two Istanbul districts one and two days ahead, and to turn the forecast into clear warnings for adults with asthma or COPD.
+A public research project to forecast daily air pollution at monitoring stations in two Istanbul districts one and two days ahead, and to turn the forecast into clear warnings for adults with asthma or COPD.
 
 > **Status: research prototype.** The forecasts are tested on past data only. Alert levels and health messages are a **draft, pending clinical review**. Nothing here is medical advice or a medical device.
 
@@ -64,6 +64,7 @@ Numbered by project step in `docs/`.
 | `data/` | Local data only, not committed (see `data/README.md`) |
 | `models/frozen/` | The frozen model files used by the live forecast |
 | `scripts/` | The daily task that runs the live forecast |
+| `LICENSE`, `THIRD-PARTY.md` | Rights, and the terms of data and software made by others |
 | `api/`, `app/` | Forecast service and personal alert client (next steps) |
 
 ## Data sources
@@ -136,3 +137,11 @@ and go to http://localhost:8000. The GitHub Actions workflow in `.github/workflo
 - Alerts carry the label "Draft, pending clinical review" until a clinician signs them off.
 - Alerts never tell people to change their medicine. They point to the person's own action plan and to emergency help.
 - The demo stores no personal health data.
+
+## Rights
+
+All rights reserved. You are welcome to read this repository and to cite it. Copying, changing or reusing the code or text needs written permission: open an [issue](https://github.com/cyamanlar/air-pollution-ews/issues) to ask. Data and software made by others keep their own terms, listed in `THIRD-PARTY.md`.
+
+---
+
+[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.1

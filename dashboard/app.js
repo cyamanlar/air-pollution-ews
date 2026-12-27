@@ -1,10 +1,11 @@
+// SPDX-FileCopyrightText: 2026 cyamanlar
+// SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 // Map dashboard for the Istanbul air pollution forecast (step 8).
 // Reads data/forecasts.json, written by pipeline/export_dashboard.py.
 "use strict";
 
 const POL_NAMES = { pm25: "PM2.5", pm10: "PM10", no2: "NO2", o3: "O3 (8 h)" };
 const LEVEL_NAMES = ["Low", "Moderate", "High", "Very high"];
-const LEVEL_VARS = ["--good", "--warning", "--serious", "--critical"];
 const LEVEL_ICONS = ["●", "▲", "◆", "✖"];
 const METHOD_NAMES = { model: "gradient boosting model", persistence: "persistence baseline", "raw CAMS": "raw CAMS baseline", "CAMS bias corrected": "CAMS with 30 day bias correction", "CAMS Kalman filter": "CAMS with Kalman filter bias correction", "linear MOS": "linear correction of CAMS (MOS)" };
 // Draft messages, pending clinical review (docs/07-alert-rules.md, section 4).
@@ -15,8 +16,9 @@ const MESSAGES = [
   "Air pollution is expected to be very high. Cut down on physical activity outdoors. Stay away from busy roads where you can. Keep your reliever medicine with you and follow your action plan. If your breathing gets much worse, or your reliever does not help, get medical help at once (call 112).",
 ];
 
-const css = (name) => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(name).trim();
-const levelColor = (lv) => (lv === null || lv === undefined ? css("--none") : css(LEVEL_VARS[lv]));
+const levelClass = (lv) => (lv === null || lv === undefined ? "lnone" : `l${lv}`);
+const levelIcon = (lv) => (lv === null || lv === undefined ? "–" : LEVEL_ICONS[lv]);
+const levelText = (lv) => (lv === null || lv === undefined ? "no data" : LEVEL_NAMES[lv]);
 const fmt = (v) => (v === null || v === undefined ? "–" : v.toFixed(0));
 const fmtDate = (s) => new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -32,10 +34,14 @@ function levelOf(value, pol) {
   return lv;
 }
 
-function pill(lv, prefix) {
-  if (lv === null || lv === undefined) return `<span class="pill" style="background:${css("--none")}">no data</span>`;
-  const cls = lv === 1 ? "pill l1" : "pill";
-  return `<span class="${cls}" style="background:${levelColor(lv)}"><span class="icon" aria-hidden="true">${LEVEL_ICONS[lv]}</span>${prefix || ""}${LEVEL_NAMES[lv]}</span>`;
+function pill(lv) {
+  return `<span class="pill ${levelClass(lv)}"><span aria-hidden="true">${levelIcon(lv)}</span>${levelText(lv)}</span>`;
+}
+
+// Table that scrolls inside its own box, so the page never scrolls sideways. The box takes keyboard focus.
+function table(caption, head, rows) {
+  const cells = (r) => r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join("");
+  return `<div class="scroll" tabindex="0" role="region" aria-label="${caption}"><table><caption>${caption}</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r)}</tr>`).join("")}</tbody></table></div>`;
 }
 
 function districtCentre(name) {
@@ -63,31 +69,37 @@ function driver(district, i) {
 }
 
 function initMap() {
-  map = L.map("map", { scrollWheelZoom: false }).setView([41.06, 29.03], 11);
+  if (!window.L) {
+    el("map").innerHTML = `<p class="msg">The map could not be loaded. The list and the table on this page show the same information.</p>`;
+    return;
+  }
+  map = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.25, zoomControl: false }).fitBounds(DATA.stations.map((s) => [s.lat, s.lon]), { padding: [75, 70] });
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
+  L.control.zoom({ position: "topright" }).addTo(map);
   districtLayer = L.layerGroup().addTo(map);
   stationLayer = L.layerGroup().addTo(map);
 }
 
 function drawMap() {
+  if (!map) return;
   districtLayer.clearLayers();
   stationLayer.clearLayers();
   const i = state.day;
   for (const [name, leads] of Object.entries(DATA.districts)) {
     const lv = leads[state.lead].level_forecast[i];
     L.circleMarker(districtCentre(name), {
-      radius: 34, color: css("--surface-1"), weight: 2, fillColor: levelColor(lv), fillOpacity: 0.35,
-    }).bindTooltip(`${name}: ${lv === null ? "no data" : LEVEL_NAMES[lv]} (forecast)`, { permanent: true, direction: "top", offset: [0, -30] })
+      radius: 34, weight: 2, color: "#191919", fillColor: ["#0aac23", "#fbb315", "#f18a59", "#b3261e"][lv] || "#c2c2c2", fillOpacity: 0.35, interactive: false,
+    }).bindTooltip(`${name} ${levelIcon(lv)} ${levelText(lv)}`, { permanent: true, direction: "top", offset: [0, -30] })
       .addTo(districtLayer);
   }
   for (const st of DATA.stations) {
     const v = seriesAt(st, state.pol, state.lead, i);
     const lv = v ? levelOf(v.fc, state.pol) : null;
-    const m = L.circleMarker([st.lat, st.lon], {
-      radius: 8, color: css("--surface-1"), weight: 2, fillColor: levelColor(lv), fillOpacity: 1,
+    const m = L.marker([st.lat, st.lon], {
+      icon: L.divIcon({ className: `marker ${levelClass(lv)}`, html: `<span aria-hidden="true">${levelIcon(lv)}</span>`, iconSize: [26, 26] }),
     });
     const where = st.approximate_location ? "<br><em>Approximate location</em>" : "";
     const body = v
@@ -97,6 +109,7 @@ function drawMap() {
     m.bindPopup(`<strong>${st.name}</strong><br>${st.network}${where}<br>${body}`);
     m.on("click", () => { state.station = st.name; el("stationSelect").value = st.name; drawChart(); });
     m.addTo(stationLayer);
+    m.getElement().setAttribute("aria-label", `${st.name}, ${POL_NAMES[state.pol]} ${v ? `forecast ${fmt(v.fc)} µg/m³, ${levelText(lv)}` : "not measured here"}`);
   }
 }
 
@@ -105,30 +118,30 @@ function drawPanel() {
   const leadText = state.lead === "1" ? "tomorrow" : "the day after tomorrow";
   const issue = new Date(DATA.days[i] + "T12:00:00Z");
   issue.setUTCDate(issue.getUTCDate() - Number(state.lead));
-  let html = `<p class="meta">Forecast for <strong>${fmtDate(DATA.days[i])}</strong>, issued ${fmtDate(issue.toISOString().slice(0, 10))} for ${leadText}.</p>`;
+  let html = `<h3 class="visually-hidden">District alerts and station values</h3><p class="msg">Forecast for <strong>${fmtDate(DATA.days[i])}</strong>, issued ${fmtDate(issue.toISOString().slice(0, 10))} for ${leadText}.</p>`;
   for (const [name, leads] of Object.entries(DATA.districts)) {
     const d = leads[state.lead];
     const lv = d.level_forecast[i], obs = d.level_observed[i], up = d.level_upper[i];
     const drv = driver(name, i);
-    html += `<div class="district"><h3>${name} ${pill(lv)}</h3>`;
+    html += `<div class="district"><h4>${name} ${pill(lv)}</h4>`;
     if (lv !== null) {
       html += `<p class="msg">${MESSAGES[lv]}</p>`;
       if (drv && lv > 0) html += `<p class="meta">Main pollutant: ${POL_NAMES[drv.pol]} at ${drv.station}.</p>`;
       if (up !== null && up > lv) html += `<p class="meta">Possible: ${LEVEL_NAMES[up]} (upper end of the 80 % range).</p>`;
     }
-    html += `<p class="meta">Measured level that day: ${obs === null ? "no data" : LEVEL_NAMES[obs]}</p>`;
+    html += `<p class="meta">Measured level that day: ${levelText(obs)}</p>`;
     html += `<p class="draft">Draft, pending clinical review.</p></div>`;
   }
   // station table for the selected day
-  html += `<table aria-label="Station forecasts"><thead><tr><th>Station</th><th>Pollutant</th><th>Forecast</th><th>Measured</th></tr></thead><tbody>`;
+  const rows = [];
   for (const st of DATA.stations) {
     for (const pol of Object.keys(POL_NAMES)) {
       const v = seriesAt(st, pol, state.lead, i);
-      if (!v) continue;
-      html += `<tr><td>${st.name}</td><td>${POL_NAMES[pol]}</td><td>${fmt(v.fc)}</td><td>${fmt(v.obs)}</td></tr>`;
+      if (v) rows.push([st.name, POL_NAMES[pol], fmt(v.fc), levelText(levelOf(v.fc, pol)), fmt(v.obs)]);
     }
   }
-  html += `</tbody></table><p class="meta">µg/m³, daily mean (O3: highest 8 hour mean).</p>`;
+  el("stationTable").innerHTML = table("Station values, µg/m³, daily mean (O3: highest 8 hour mean)", ["Station", "Pollutant", "Forecast", "Forecast level", "Measured"], rows);
+  el("status").textContent = `${fmtDate(DATA.days[i])}, forecast: ${Object.entries(DATA.districts).map(([name, leads]) => `${name} ${levelText(leads[state.lead].level_forecast[i])}`).join(", ")}.`;
   el("panel").innerHTML = html;
 }
 
@@ -141,14 +154,21 @@ function drawChart() {
     wrap.innerHTML = `<p class="meta">${POL_NAMES[state.pol]} is not measured at this station. Pick another pollutant or station.</p>`;
     el("legend").innerHTML = "";
     el("tableWrap").innerHTML = "";
+    el("chartSummary").textContent = "";
     return;
   }
+  el("chartSummary").textContent = summary(s);
+  const key = (cls) => `<svg aria-hidden="true" viewBox="0 0 28 12">${cls === "s-band" ? `<rect class="s-band" width="28" height="12"/>` : `<line class="${cls}" x2="28" y1="6" y2="6"/>`}</svg>`;
   el("legend").innerHTML =
-    `<span><i class="swatch-line" style="background:${css("--series-obs")}"></i>Measured</span>` +
-    `<span><i class="swatch-line" style="background:${css("--series-fc")}"></i>Forecast (${METHOD_NAMES[s.method] || s.method})</span>` +
-    (s.lower.some((v) => v !== null) ? `<span><i class="swatch-band"></i>80 % range</span>` : "");
+    `<span>${key("s-obs")}Measured (solid line)</span>` +
+    `<span>${key("s-fc")}Forecast (dashed line, ${METHOD_NAMES[s.method] || s.method})</span>` +
+    (s.lower.some((v) => v !== null) ? `<span>${key("s-band")}80 % range</span>` : "") +
+    `<span>${key("s-thr")}Alert level starts here</span>`;
 
-  const W = wrap.clientWidth || 800, H = 260, m = { l: 40, r: 96, t: 10, b: 24 };
+  // Text in the chart grows with the page text, so margins and height grow too.
+  const em = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+  const W = wrap.clientWidth || 800, narrow = W < 560 * em;
+  const H = 260 * Math.min(em, 1.5), m = { l: 34 * em, r: narrow ? 8 : 104 * em, t: 14 * em, b: 24 * em };
   const n = DATA.days.length;
   const vals = [...s.obs, ...s.forecast, ...s.upper].filter((v) => v !== null);
   const thr = DATA.levels.thresholds[state.pol];
@@ -164,7 +184,7 @@ function drawChart() {
   let seg = [];
   const flush = () => {
     if (seg.length > 1) {
-      band += `<path d="M${seg.map((i) => `${x(i).toFixed(1)},${y(s.upper[i]).toFixed(1)}`).join("L")}L${seg.slice().reverse().map((i) => `${x(i).toFixed(1)},${y(s.lower[i]).toFixed(1)}`).join("L")}Z" fill="${css("--band")}" stroke="none"/>`;
+      band += `<path d="M${seg.map((i) => `${x(i).toFixed(1)},${y(s.upper[i]).toFixed(1)}`).join("L")}L${seg.slice().reverse().map((i) => `${x(i).toFixed(1)},${y(s.lower[i]).toFixed(1)}`).join("L")}Z" class="s-band"/>`;
     }
     seg = [];
   };
@@ -175,31 +195,33 @@ function drawChart() {
   let grid = "";
   const step = ymax > 150 ? 50 : ymax > 60 ? 20 : 10;
   for (let v = 0; v <= ymax; v += step) {
-    grid += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v === 0 ? "--axis" : "--grid")}" stroke-width="1"/>`;
-    grid += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="${css("--text-secondary")}">${v}</text>`;
+    grid += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? "s-axis" : "s-grid"}"/>`;
+    grid += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   }
   // month ticks
-  DATA.days.forEach((d, i) => {
-    if (d.endsWith("-01")) {
+  const every = Math.ceil((12 * 34 * em) / (W - m.l - m.r));
+  DATA.days.filter((d) => d.endsWith("-01")).forEach((d, k) => {
+    const i = DATA.days.indexOf(d);
+    if (k % every === 0) {
       const label = new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
-      grid += `<text x="${x(i)}" y="${H - 6}" font-size="11" fill="${css("--text-secondary")}">${label}</text>`;
+      grid += `<text x="${x(i)}" y="${H - 6}">${label}</text>`;
     }
   });
   // alert thresholds (level 1 and 2) as labelled hairlines
   let thrLines = "";
   thr.slice(0, 2).forEach((t, k) => {
     if (t < ymax) {
-      thrLines += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="${css(LEVEL_VARS[k + 1])}" stroke-width="1" stroke-dasharray="4 3"/>`;
-      thrLines += `<text x="${W - m.r + 4}" y="${y(t) + 4}" font-size="11" fill="${css("--text-secondary")}">${LEVEL_NAMES[k + 1]} &gt;${t}</text>`;
+      thrLines += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" class="s-thr"/>`;
+      thrLines += `<text x="${narrow ? W - m.r : W - m.r + 4}" y="${y(t) + (narrow ? -4 : 4)}" text-anchor="${narrow ? "end" : "start"}">${LEVEL_NAMES[k + 1]} &gt;${t}</text>`;
     }
   });
   const cx = x(state.day);
-  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${el("chartTitle").textContent}">
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="chartTitle" aria-describedby="chartSummary">
     ${grid}${band}${thrLines}
-    <path d="${path(s.obs)}" fill="none" stroke="${css("--series-obs")}" stroke-width="2"/>
-    <path d="${path(s.forecast)}" fill="none" stroke="${css("--series-fc")}" stroke-width="2"/>
-    <line id="dayLine" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H - m.b}" stroke="${css("--text-primary")}" stroke-width="1"/>
-    <line id="hoverLine" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" stroke="${css("--text-secondary")}" stroke-width="1" visibility="hidden"/>
+    <path d="${path(s.obs)}" class="s-obs"/>
+    <path d="${path(s.forecast)}" class="s-fc"/>
+    <line id="dayLine" x1="${cx}" x2="${cx}" y1="${m.t}" y2="${H - m.b}" class="s-day"/>
+    <line id="hoverLine" x1="0" x2="0" y1="${m.t}" y2="${H - m.b}" class="s-axis" visibility="hidden"/>
     <rect id="hit" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>
   </svg><div class="tip" id="tip"></div>`;
 
@@ -224,18 +246,29 @@ function drawChart() {
   el("hit").addEventListener("click", (evt) => setDay(idxAt(evt)));
 
   // table view
-  let t = `<table><thead><tr><th>Day</th><th>Measured</th><th>Forecast</th><th>80 % range</th></tr></thead><tbody>`;
+  const rows = [];
   DATA.days.forEach((d, i) => {
     if (s.obs[i] === null && s.forecast[i] === null) return;
-    const range = s.lower[i] !== null ? `${fmt(s.lower[i])} to ${fmt(s.upper[i])}` : "–";
-    t += `<tr><td>${d}</td><td>${fmt(s.obs[i])}</td><td>${fmt(s.forecast[i])}</td><td>${range}</td></tr>`;
+    rows.push([d, fmt(s.obs[i]), fmt(s.forecast[i]), s.lower[i] !== null ? `${fmt(s.lower[i])} to ${fmt(s.upper[i])}` : "–"]);
   });
-  el("tableWrap").innerHTML = t + "</tbody></table>";
+  el("tableWrap").innerHTML = table(`${el("chartTitle").textContent}, µg/m³`, ["Day", "Measured", "Forecast", "80 % range"], rows);
+}
+
+// One or two sentences that say what the chart shows, worked out from the same numbers.
+function summary(s) {
+  const pairs = s.obs.map((o, i) => [o, s.forecast[i]]).filter(([o, f]) => o !== null && f !== null);
+  if (!pairs.length) return "";
+  const obs = pairs.map(([o]) => o), limit = DATA.levels.thresholds[state.pol][1];
+  const high = pairs.filter(([o]) => o > limit), hit = high.filter(([, f]) => f > limit);
+  const mae = pairs.reduce((a, [o, f]) => a + Math.abs(o - f), 0) / pairs.length;
+  return `On ${pairs.length} days with both values, the measured value went from ${fmt(Math.min(...obs))} to ${fmt(Math.max(...obs))} µg/m³ and the forecast was off by ${mae.toFixed(1)} µg/m³ on average. ` +
+    (high.length ? `${high.length} ${high.length === 1 ? "day" : "days"} went above the High level (${limit} µg/m³), and the forecast was also above it on ${hit.length} of them.` : `No day went above the High level (${limit} µg/m³).`);
 }
 
 function setDay(i) {
   state.day = i;
   el("dateSlider").value = i;
+  el("dateSlider").setAttribute("aria-valuetext", fmtDate(DATA.days[i]));
   el("dateInput").value = DATA.days[i];
   render();
 }
@@ -257,14 +290,23 @@ async function drawLive() {
   } catch (e) { return; }
   const issued = new Date(L.issued_utc);
   el("liveMeta").textContent = `Issued ${issued.toLocaleString("en-GB", { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" })} Istanbul time (${L.issued_utc}). ${L.note}`;
+  // A forecast whose last day is over must not look like a current one.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
+  const last = L.forecasts.map((f) => f.target_day).sort().pop();
+  if (last < today) {
+    el("liveStale").hidden = false;
+    el("liveStale").className = "msg stale";
+    el("liveStale").textContent = `Out of date: the last forecast was for ${fmtDate(last)}. There is no forecast for today.`;
+  }
+  const lead = (k) => (Number(k) === 1 ? "1 day ahead" : `${k} days ahead`);
   el("liveDistricts").innerHTML = Object.entries(L.districts).map(([d, leads]) =>
     `<div class="district"><h3>${d}</h3>` + Object.entries(leads).map(([k, v]) =>
-      `<p class="msg">${fmtDate(v.target_day)} (${k}): ${v.level >= 0 ? pill(v.level) : pill(null)}</p>`).join("") + `</div>`).join("");
-  const rows = L.forecasts.map((f) => `<tr><td>${f.station}</td><td>${POL_NAMES[f.pollutant]}</td><td>${fmtDate(f.target_day)}</td><td>+${f.lead_day} d</td><td>${fmt(f.forecast)}</td><td>${f.upper80 === null ? "–" : fmt(f.upper80)}</td><td>${METHOD_NAMES[f.method] || f.method}</td></tr>`).join("");
-  el("liveTable").innerHTML = `<table><thead><tr><th>Station</th><th>Pollutant</th><th>Day</th><th>Lead</th><th>Forecast µg/m³</th><th>Possible high</th><th>Method</th></tr></thead><tbody>${rows}</tbody></table>`;
+      `<p class="msg">${fmtDate(v.target_day)} (${lead(parseInt(k, 10))}): ${pill(v.level >= 0 ? v.level : null)}</p>`).join("") + `</div>`).join("");
+  el("liveTable").innerHTML = table("Live station forecasts, µg/m³", ["Station", "Pollutant", "Day", "Issued", "Forecast", "Possible high", "Method"],
+    L.forecasts.map((f) => [f.station, POL_NAMES[f.pollutant], fmtDate(f.target_day), lead(f.lead_day), fmt(f.forecast), fmt(f.upper80), METHOD_NAMES[f.method] || f.method]));
   if (L.history.length) {
-    const h = L.history.slice().sort((a, b) => (a.target_day < b.target_day ? 1 : -1)).map((r) => `<tr><td>${r.station}</td><td>${POL_NAMES[r.pollutant]}</td><td>${fmtDate(r.target_day)}</td><td>+${r.lead_day} d</td><td>${fmt(r.forecast)}</td><td>${fmt(r.observed)}</td></tr>`).join("");
-    el("liveHistory").innerHTML = `<h3 class="meta">Earlier live forecasts and what was measured</h3><table><thead><tr><th>Station</th><th>Pollutant</th><th>Day</th><th>Lead</th><th>Forecast</th><th>Measured</th></tr></thead><tbody>${h}</tbody></table>`;
+    el("liveHistory").innerHTML = table("Earlier live forecasts and what was measured, µg/m³", ["Station", "Pollutant", "Day", "Issued", "Forecast", "Measured"],
+      L.history.slice().sort((a, b) => (a.target_day < b.target_day ? 1 : -1)).map((r) => [r.station, POL_NAMES[r.pollutant], fmtDate(r.target_day), lead(r.lead_day), fmt(r.forecast), fmt(r.observed)]));
   }
   el("live").hidden = false;
 }
@@ -293,7 +335,8 @@ async function main() {
   el("polSelect").addEventListener("change", (e) => { state.pol = e.target.value; render(); });
   sel.addEventListener("change", (e) => { state.station = e.target.value; drawChart(); });
   window.addEventListener("resize", drawChart);
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  document.addEventListener("a11ychange", drawChart); // text size changes the chart layout
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && el("tip")) el("tip").style.display = "none"; });
   setDay(n - 1);
 }
 

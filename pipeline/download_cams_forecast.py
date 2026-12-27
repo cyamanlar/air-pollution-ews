@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Download CAMS European air quality forecasts (ensemble median, surface).
 
 These are the raw CAMS forecasts used as baseline 2 and as the main ML input.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Turn forecasts into draft alert levels and test them on the test year (step 7).
 
 DRAFT, PENDING CLINICAL REVIEW. The levels and messages are taken from

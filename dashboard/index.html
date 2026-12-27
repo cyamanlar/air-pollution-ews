@@ -1,4 +1,6 @@
 <!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 cyamanlar -->
+<!-- SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,19 +10,32 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="viz-root">
-  <header>
-    <h1>Istanbul air pollution forecast</h1>
-    <p class="sub">District alerts for adults with asthma or COPD. Pilot districts: Sultangazi and Ümraniye.</p>
-    <div class="banner" role="note">
-      <strong>The map below is a test year replay.</strong>
+<!-- Accessibility panel: first item in <body>. Built by a11y.js. -->
+<div id="a11y" role="region">
+  <button type="button" aria-expanded="false" aria-controls="a11y-panel"></button>
+  <div id="a11y-panel" hidden></div>
+</div>
+<header>
+  <h1>Istanbul air pollution forecast</h1>
+  <p class="sub">District alerts for adults with asthma or COPD (long-term lung disease). Pilot districts: Sultangazi and Ümraniye.</p>
+  <div class="banner" role="note">
+    <div data-full>
+      <strong>The map on this page is a test year replay.</strong>
       These are the forecasts the system would have issued between December 2025 and November 2026, shown next to what was measured.
       Alert levels and messages are a <strong>draft, pending clinical review</strong>. Do not use them for health decisions.
     </div>
-  </header>
+    <div data-plain>
+      <strong>The map shows past days, not today.</strong>
+      It shows what our system would have said on each day from December 2025 to November 2026, and what the air was really like.
+      No doctor has checked the alert levels and messages yet. They are a <strong>draft</strong>. Do not use them to make choices about your health.
+    </div>
+  </div>
+</header>
 
-  <section class="chart-card live" id="live" hidden aria-labelledby="liveTitle">
+<main>
+  <section class="card live" id="live" hidden aria-labelledby="liveTitle">
     <h2 id="liveTitle">Live forecast</h2>
+    <p class="msg" id="liveStale" hidden></p>
     <p class="meta" id="liveMeta"></p>
     <div id="liveDistricts"></div>
     <details>
@@ -30,51 +45,72 @@
     </details>
   </section>
 
-  <section class="controls" aria-label="Filters">
-    <label>Day
-      <input type="date" id="dateInput">
-    </label>
-    <input type="range" id="dateSlider" aria-label="Day of the test year">
-    <label>Forecast
-      <select id="leadSelect">
-        <option value="1">for tomorrow (+1 day)</option>
-        <option value="2">for the day after (+2 days)</option>
-      </select>
-    </label>
-    <label>Pollutant
-      <select id="polSelect">
-        <option value="pm25">PM2.5</option>
-        <option value="pm10">PM10</option>
-        <option value="no2" selected>NO2</option>
-        <option value="o3">O3 (8 h)</option>
-      </select>
-    </label>
+  <section aria-labelledby="replayTitle">
+    <h2 id="replayTitle">Test year replay</h2>
+    <div class="controls" role="group" aria-label="Choose what to show">
+      <label>Day
+        <input type="date" id="dateInput">
+      </label>
+      <input type="range" id="dateSlider" aria-label="Day of the test year">
+      <label>Forecast
+        <select id="leadSelect">
+          <option value="1">for tomorrow (+1 day)</option>
+          <option value="2">for the day after (+2 days)</option>
+        </select>
+      </label>
+      <label>Pollutant
+        <select id="polSelect">
+          <option value="pm25">PM2.5 (fine dust)</option>
+          <option value="pm10">PM10 (dust)</option>
+          <option value="no2" selected>NO2 (mostly from traffic)</option>
+          <option value="o3">O3 (ozone, 8 h)</option>
+        </select>
+      </label>
+    </div>
+    <p id="status" class="visually-hidden" role="status"></p>
+
+    <div class="map-grid">
+      <div>
+        <div id="map" role="region" aria-label="Map of pilot districts and stations"></div>
+        <p class="meta">Everything on the map is also in the list and the table on this page. Signs: ● Low, ▲ Moderate, ◆ High, ✖ Very high, – no data.</p>
+        <div id="stationTable"></div>
+      </div>
+      <div id="panel" class="card"></div>
+    </div>
   </section>
 
-  <main>
-    <div id="map" aria-label="Map of pilot districts and stations"></div>
-    <aside id="panel" aria-live="polite"></aside>
-  </main>
-
-  <section class="chart-card">
+  <section class="card" aria-labelledby="chartTitle">
     <div class="chart-head">
       <h2 id="chartTitle">Forecast and measurement</h2>
       <label>Station <select id="stationSelect"></select></label>
     </div>
+    <p class="msg" id="chartSummary"></p>
     <div class="legend" id="legend"></div>
     <div id="chart"></div>
-    <details>
+    <details data-chart-table>
       <summary>Show as a table</summary>
       <div id="tableWrap"></div>
     </details>
   </section>
+</main>
 
-  <footer>
-    <p><strong>How it works.</strong> The forecast starts from the CAMS European air quality forecast and corrects it with recent station measurements. For each station, pollutant and lead day it uses the method that had the lowest error in 2025: a gradient boosting model, a Kalman filter or running bias correction of CAMS, a linear correction (MOS), or persistence. The test year was not used for this choice. See the model card and the draft alert rules in the project repository (docs/06-model-card.md, docs/07-alert-rules.md).</p>
-    <p><strong>Data.</strong> Contains modified Copernicus Atmosphere Monitoring Service information (CAMS European air quality forecasts). Station data from the Istanbul Metropolitan Municipality open data portal and the national air quality monitoring network of the Ministry of Environment, Urbanisation and Climate Change. Map data © OpenStreetMap contributors. Locations of national network stations are approximate.</p>
+<footer>
+  <div data-full>
+    <p><strong>How it works.</strong> The forecast starts from the CAMS European air quality forecast and corrects it with recent station measurements. For each station, pollutant and lead day it uses the method that had the lowest error in 2025: a gradient boosting model, a Kalman filter or running bias correction of CAMS, a linear correction (MOS), or persistence. The test year was not used for this choice. See the <a href="https://github.com/cyamanlar/air-pollution-ews/blob/main/docs/06-model-card.md">model card</a> and the <a href="https://github.com/cyamanlar/air-pollution-ews/blob/main/docs/07-alert-rules.md">draft alert rules</a>.</p>
+    <p><strong>Limits.</strong> The warnings miss most high pollution days. All values are for the place of the station, not for a whole district.</p>
     <p><strong>Levels</strong> follow the WHO 2021 air quality guidelines and the European Air Quality Index bands, applied to daily values. Not a medical device.</p>
-  </footer>
-</div>
+  </div>
+  <div data-plain>
+    <p><strong>How it works.</strong> A European service called CAMS forecasts the air for all of Europe. We compare it with air measuring stations in Istanbul and correct it. We tried several ways to correct it. For each station we use the way that worked best in 2025. We did not use the test year to choose. More detail is in the <a href="https://github.com/cyamanlar/air-pollution-ews/blob/main/docs/06-model-card.md">model card</a> and the <a href="https://github.com/cyamanlar/air-pollution-ews/blob/main/docs/07-alert-rules.md">draft alert rules</a>.</p>
+    <p><strong>What it cannot do.</strong> The warnings miss most days with high pollution. A number is true for the place of the station. The air in your street can be different.</p>
+    <p><strong>Levels.</strong> The levels come from the World Health Organization's 2021 advice and the European Air Quality Index. We use them on daily values. This page is not a medical device.</p>
+  </div>
+  <p><strong>Data.</strong> Contains modified Copernicus Atmosphere Monitoring Service information 2023 to 2026 (CAMS European air quality forecasts, CC BY licence). Neither the European Commission nor ECMWF is responsible for any use of this information. Station data from the Istanbul Metropolitan Municipality open data portal and the national air quality monitoring network of the Ministry of Environment, Urbanisation and Climate Change. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Locations of national network stations are approximate.</p>
+  <h2 id="accessibility">Accessibility statement</h2>
+  <p>This page was checked against WCAG 2.2 level AA on 27 December 2026 with an automatic checker and by keyboard. It has not yet been tested with a screen reader or with disabled users. Known gaps: the background map is an image from OpenStreetMap that high contrast does not change, station signs on the map can overlap until you zoom in (the station list and the table show the same values), the values shown when a mouse moves over the chart are only in the table for keyboard users, and there is no Turkish version yet. Your settings from the Accessibility button stay in your browser. To report a problem, open an issue on <a href="https://github.com/cyamanlar/air-pollution-ews/issues">GitHub</a>.</p>
+  <p>© 2026 cyamanlar · <a href="https://github.com/cyamanlar/air-pollution-ews">github.com/cyamanlar/air-pollution-ews</a> · All rights reserved · air-pollution-ews v0.1</p>
+</footer>
+<script src="a11y.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="app.js"></script>
 </body>

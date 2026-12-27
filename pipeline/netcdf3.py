@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Read classic NetCDF files (format CDF-1 and CDF-2) with numpy only.
 
 The daily CAMS downloads use this format. The usual reader (netCDF4) needs a

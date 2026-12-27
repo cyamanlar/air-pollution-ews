@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Standard corrections of the raw CAMS forecast, used as reference forecasts.
 
 These are the simple post-processing methods that air quality forecasting

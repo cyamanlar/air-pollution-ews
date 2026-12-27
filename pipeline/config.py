@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Shared settings for the download and audit scripts.
 
 Run every script from the repository root, for example:

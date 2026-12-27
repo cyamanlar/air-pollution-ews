@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Pull the CAMS forecast at station locations into one small table.
 
 For every daily CAMS file in data/raw/cams_forecast/ and every municipality

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Issue the daily live forecast at 10 UTC with the frozen methods.
 
 Runs once a day on a computer that can reach the CAMS data store and the

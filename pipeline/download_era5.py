@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Download hourly ERA5 single-level meteorology for the Istanbul box.
 
 One request per month. Files go to data/raw/era5/YYYY-MM/.

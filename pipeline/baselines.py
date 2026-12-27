@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Score the two reference forecasts (baselines) for the pilot stations.
 
 Baseline 1, persistence ("tomorrow looks like today"): the forecast for

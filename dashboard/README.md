@@ -2,11 +2,12 @@
 
 Map web demo (step 8). One static page, no build step. It shows the pilot districts and stations on a map with the forecast alert level, the draft health message, and a chart of forecast against measurement for each station.
 
-This version replays the test year (December 2025 to November 2026). It is not a live forecast. Alert levels and messages are a draft, pending clinical review.
+The map replays the test year (December 2025 to November 2026). Above it, the page shows the latest live forecast and says so when that forecast is out of date. Alert levels and messages are a draft, pending clinical review.
 
 | File | Content |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page |
+| `a11y.js` | The Accessibility button: text size, contrast, spacing, plain language, chart tables. Settings stay in the browser |
 | `data/forecasts.json` | Forecasts, measurements and levels, written by `pipeline/export_dashboard.py` |
 | Leaflet 1.9.4 | Map library, loaded from the unpkg CDN (BSD 2-clause licence) |
 
@@ -19,4 +20,19 @@ python -m http.server 8000
 
 Then open http://localhost:8000. The map library and the map tiles (OpenStreetMap) load from the internet.
 
+## Accessibility
+
+The target is WCAG 2.2 level AA without opening the Accessibility panel. The accessibility statement with the known gaps is at the bottom of the page.
+
+- Colours are defined once at the top of `style.css`, for light, dark and high contrast. Do not write colours anywhere else, except on the map.
+- An alert level is always a sign and a word, never colour alone.
+- Every chart has a text summary and a table. Everything on the map is also in the list and the table.
+- When you change a passage marked `data-full`, change its `data-plain` version too, and keep every warning in both.
+
+After a change, run an automatic checker such as axe, then use the page with the keyboard only, then look at it 320 px wide with 200 % text.
+
 Published with GitHub Pages by `.github/workflows/pages.yml`.
+
+---
+
+[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.1

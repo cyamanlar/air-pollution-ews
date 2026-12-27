@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Write the result tables of the article and model card from the score files.
 
 Every number in docs/tables.md comes from data/processed/, so the documents

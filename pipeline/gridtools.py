@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Helpers for gridded NetCDF files from the data stores."""
 import zipfile
 from pathlib import Path

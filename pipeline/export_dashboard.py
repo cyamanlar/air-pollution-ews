@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Export test year forecasts and alert levels for the map dashboard (step 8).
 
 Writes one JSON file that the static page in dashboard/ reads. It holds, for

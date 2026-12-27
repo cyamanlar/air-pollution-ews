@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Commit and push generated files, but only after a publication check.
 
 The daily live forecast runs without anyone watching, so this module decides

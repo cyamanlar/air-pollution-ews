@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Download hourly station data from OpenAQ for the Istanbul box.
 
 Lists every fixed reference monitor inside the box, saves the station list,

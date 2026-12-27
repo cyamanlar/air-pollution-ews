@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Train and test the day +1 and day +2 forecast model (step 6).
 
 The model corrects the CAMS forecast with recent station measurements. It is

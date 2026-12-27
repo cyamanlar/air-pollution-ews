@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Download the CAMS European air quality reanalysis and keep only Istanbul.
 
 The reanalysis has no area option, so each monthly file covers all of

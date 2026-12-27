@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Write the frozen forecast settings as small public files (models/frozen/).
 
 The frozen protocol (docs/08-frozen-protocol.md) names fitted models and a

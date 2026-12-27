@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Download hourly station data from the Istanbul Metropolitan Municipality
 open data portal (air quality station measurement web service).
 

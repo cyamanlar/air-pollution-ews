@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Run the fitted gradient boosting models without scikit-learn.
 
 Some computers block the compiled parts of scikit-learn. The daily live

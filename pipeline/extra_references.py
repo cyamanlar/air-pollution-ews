@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Extra checks added after the third independent review (December 2026).
 
 Nothing here changes the frozen forecast (docs/08-frozen-protocol.md). The new

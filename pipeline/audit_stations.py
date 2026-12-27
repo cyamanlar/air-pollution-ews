@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Quality checks for hourly station data. Nothing is changed or deleted,
 problems are only counted and flagged.
 

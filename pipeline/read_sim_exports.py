@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Read Excel exports from the national air quality network (SIM) download page.
 
 The download page has no public API, so exports are made by hand (see

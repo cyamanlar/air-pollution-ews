@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Checks on the downloaded gridded data and a first CAMS versus station comparison.
 
 Nothing is changed in the raw data. Prints results and saves CSVs in

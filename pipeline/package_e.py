@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 cyamanlar
+# SPDX-License-Identifier: LicenseRef-cyamanlar-All-Rights-Reserved
 """Package E: stronger references and fairer machine learning (December 2026).
 
 Nothing here changes the frozen forecast (docs/08-frozen-protocol.md). Every
