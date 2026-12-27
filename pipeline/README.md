@@ -28,6 +28,9 @@ Run every script from the repository root. See `docs/04-data-sources.md` for the
 | `package_e.py` | Exploratory methods scored beside the frozen ones, writes `docs/11-package-e.md` |
 | `make_tables.py` | Writes all result tables to `docs/tables.md` from the score files |
 | `export_dashboard.py` | Writes the data file for the map dashboard (step 8) |
+| `live_forecast.py` | Issues the daily live forecast with the frozen methods, see `docs/10-live-forecast.md` |
+| `netcdf3.py` | Reads the daily CAMS files with numpy only, for computers that block the netCDF4 library |
+| `publish.py` | Commits the live forecast files and pushes them only if the publication check passes |
 | `config.py`, `gridtools.py`, `stations.py` | Shared settings and helpers |
 
 Credentials are read by the client libraries from your own local settings. Nothing private is stored in this repository.

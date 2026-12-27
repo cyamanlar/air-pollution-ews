@@ -28,11 +28,11 @@ The alert levels are drafts pending clinical review, as everywhere else.
 
 Example:
     python pipeline/live_forecast.py              (refuses to run before 10 UTC)
-    python pipeline/live_forecast.py --push       (also commits and pushes the two dashboard files)
+    python pipeline/live_forecast.py --push       (also commits the two dashboard files and pushes
+                                                   them if the publication check passes, see publish.py)
 """
 import argparse
 import json
-import subprocess
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -44,6 +44,8 @@ import train_model as tm
 import tree_export
 from alert_rules import LEVELS, NAMES
 from config import ADS_URL, AREA, CAMS_VARIABLES, RAW, ROOT, TURKEY_UTC_OFFSET_HOURS
+from netcdf3 import read_netcdf3
+from publish import publish
 from reference_forecasts import add_references
 from stations import pollutant_code, to_number
 
@@ -66,7 +68,6 @@ def cams_runs(days: list[date]) -> pd.DataFrame:
     """Download the 00 UTC CAMS ensemble runs for these days and take the
     station cells, exactly as download_cams_forecast.py and extract_cams_points.py do."""
     import cdsapi
-    import xarray as xr
     from gridtools import unzip_if_needed
 
     st = pd.read_csv(RAW / "ibb" / "stations.csv")
@@ -92,15 +93,14 @@ def cams_runs(days: list[date]) -> pd.DataFrame:
                 continue
             files = [f for f in unzip_if_needed(tmp, out_dir) if f.name.startswith("ENS_FORECAST")]
         for f in files:
-            with xr.open_dataset(f, decode_times=False) as ds:
-                lat, lon = ds["latitude"].values, ds["longitude"].values
-                lead = ds["time"].values.astype(int)
-                for _, s in st.iterrows():
-                    iy, ix = int(np.abs(lat - s.lat).argmin()), int(np.abs(lon - s.lon).argmin())
-                    row = {"run_date": pd.Timestamp(d0), "lead_h": lead, "station": s.Name}
-                    for k, v in var.items():
-                        row[k] = ds[v].values[:, 0, iy, ix].round(2)
-                    frames.append(pd.DataFrame(row))
+            ds = read_netcdf3(f)
+            lat, lon, lead = ds["latitude"], ds["longitude"], ds["time"].astype(int)
+            for _, s in st.iterrows():
+                iy, ix = int(np.abs(lat - s.lat).argmin()), int(np.abs(lon - s.lon).argmin())
+                row = {"run_date": pd.Timestamp(d0), "lead_h": lead, "station": s.Name}
+                for k, v in var.items():
+                    row[k] = ds[v][:, 0, iy, ix].round(2)
+                frames.append(pd.DataFrame(row))
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
@@ -247,10 +247,8 @@ def main() -> None:
     print(f"issued {issued}: {len(today)} forecasts")
 
     if a.push:
-        files = [str(LOG.relative_to(ROOT)), str(JSON_OUT.relative_to(ROOT))]
-        subprocess.run(["git", "add", *files], cwd=ROOT, check=True)
-        subprocess.run(["git", "commit", "-m", f"Live forecast issued {issued}"], cwd=ROOT, check=False)
-        subprocess.run(["git", "push"], cwd=ROOT, check=False)
+        publish(ROOT, [LOG.relative_to(ROOT).as_posix(), JSON_OUT.relative_to(ROOT).as_posix()],
+                f"Live forecast issued {issued}")
 
 
 if __name__ == "__main__":

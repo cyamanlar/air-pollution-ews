@@ -20,14 +20,14 @@ Checked on 13 December 2026. Access rules and archive windows change, so check a
 
 ## Download order
 
-| # | Dataset | Why | Period | Variables | Format and size (estimate) | Access | Who |
+| # | Dataset | Why | Period | Variables | Format and size (estimate) | Access | Download |
 |---|---|---|---|---|---|---|---|
-| 1 | National network (SIM), hourly station exports | Main target. Official stations across all districts | 2019 to now | PM2.5, PM10, NO2, O3 (plus SO2, CO if offered) | Excel, a few MB per station and year | Public download page, no account seen. No API, so exports are made by hand | cansu |
-| 2 | Istanbul Metropolitan Municipality air quality web service | Second station network with its own sites. Script download | 2019 to now | PM10, NO2, O3, SO2, CO and the index (PM2.5 to be checked) | JSON, small | Open data portal, no account | cansu runs script |
-| 3 | OpenAQ | Cross check and gap filling. Same API for any city later | 2019 to now | PM2.5, PM10, NO2, O3 | Small | Free account. Istanbul coverage not yet confirmed, the script lists it first | cansu runs script |
-| 4 | CAMS European air quality forecasts (ADS) | Baseline 2 and main ML input | 9 December 2023 (oldest day still offered on 14 December 2026) to now | Ensemble median, surface, PM2.5, PM10, NO2, O3, run 00 UTC, lead 0 to 71 h | NetCDF, about 150 MB per year for the box | Free account, accept the CAMS licence (CC BY) | cansu runs script |
-| 5 | ERA5 single levels (CDS) | Weather drivers | 2019 to latest (about 5 days behind) | boundary_layer_height, 10 m wind (u, v), 2 m temperature, 2 m dewpoint, precipitation, surface pressure, solar radiation down, cloud cover, friction velocity | NetCDF, under 30 MB per year for the box | Same account, accept the ERA5 licence (CC BY) | cansu runs script |
-| 6 | CAMS European air quality reanalysis (ADS), optional | Longer history of gridded pollution for 2019 to 2023 | 2019 to 2025 | Ensemble, surface, same four pollutants | No area option, so each monthly file covers all of Europe and is large. The script keeps only the Istanbul box (about 50 MB per year) and deletes the rest | Same account, accept licence | cansu runs script, overnight |
+| 1 | National network (SIM), hourly station exports | Main target. Official stations across all districts | 2019 to now | PM2.5, PM10, NO2, O3 (plus SO2, CO if offered) | Excel, a few MB per station and year | Public download page, no account seen. No API, so exports are made by hand | by hand |
+| 2 | Istanbul Metropolitan Municipality air quality web service | Second station network with its own sites. Script download | 2019 to now | PM10, NO2, O3, SO2, CO and the index (PM2.5 to be checked) | JSON, small | Open data portal, no account | script |
+| 3 | OpenAQ | Cross check and gap filling. Same API for any city later | 2019 to now | PM2.5, PM10, NO2, O3 | Small | Free account. Istanbul coverage not yet confirmed, the script lists it first | script |
+| 4 | CAMS European air quality forecasts (ADS) | Baseline 2 and main ML input | 9 December 2023 (oldest day still offered on 14 December 2026) to now | Ensemble median, surface, PM2.5, PM10, NO2, O3, run 00 UTC, lead 0 to 71 h | NetCDF, about 150 MB per year for the box | Free account, accept the CAMS licence (CC BY) | script |
+| 5 | ERA5 single levels (CDS) | Weather drivers | 2019 to latest (about 5 days behind) | boundary_layer_height, 10 m wind (u, v), 2 m temperature, 2 m dewpoint, precipitation, surface pressure, solar radiation down, cloud cover, friction velocity | NetCDF, under 30 MB per year for the box | Same account, accept the ERA5 licence (CC BY) | script |
+| 6 | CAMS European air quality reanalysis (ADS), optional | Longer history of gridded pollution for 2019 to 2023 | 2019 to 2025 | Ensemble, surface, same four pollutants | No area option, so each monthly file covers all of Europe and is large. The script keeps only the Istanbul box (about 50 MB per year) and deletes the rest | Same account, accept licence | script, overnight |
 
 ## Findings from the checks
 
