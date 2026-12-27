@@ -2,11 +2,12 @@
 
 Map web demo (step 8). One static page, no build step. It shows the pilot districts and stations on a map with the forecast alert level, the draft health message, and a chart of forecast against measurement for each station.
 
-The map replays the test year (December 2025 to November 2026). Above it, the page shows the latest live forecast and says so when that forecast is out of date. Alert levels and messages are a draft, pending clinical review.
+The page opens with the current live forecast (`data/live.json`): municipality stations only, no PM2.5, alert levels without health messages. "Past days" is a separate view that replays the test year (December 2025 to November 2026) with measurements, draft messages and the chart. When the live forecast is out of date, the page says so and shows only the past days. Alert levels and messages are a draft, pending clinical review.
 
 | File | Content |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The page |
+| `i18n.js` | All words of the page in English and Turkish. `?lang=tr` opens the page in Turkish |
 | `a11y.js` | The Accessibility button: text size, contrast, spacing, plain language, chart tables. Settings stay in the browser |
 | `data/forecasts.json` | Forecasts, measurements and levels, written by `pipeline/export_dashboard.py` |
 | Leaflet 1.9.4 | Map library, loaded from the unpkg CDN (BSD 2-clause licence) |
@@ -27,7 +28,10 @@ The target is WCAG 2.2 level AA without opening the Accessibility panel. The acc
 - Colours are defined once at the top of `style.css`, for light, dark and high contrast. Do not write colours anywhere else, except on the map.
 - An alert level is always a sign and a word, never colour alone.
 - Every chart has a text summary and a table. Everything on the map is also in the list and the table.
+- When you change an English text, change the Turkish one in `i18n.js` too.
 - When you change a passage marked `data-full`, change its `data-plain` version too, and keep every warning in both.
+
+When `style.css` or a script changes, raise the `?v=` number in `index.html`. Otherwise a browser can mix old and new files for some minutes.
 
 After a change, run an automatic checker such as axe, then use the page with the keyboard only, then look at it 320 px wide with 200 % text.
 
@@ -35,4 +39,4 @@ Published with GitHub Pages by `.github/workflows/pages.yml`.
 
 ---
 
-[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.1
+[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.2

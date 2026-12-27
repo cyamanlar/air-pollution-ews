@@ -144,4 +144,4 @@ All rights reserved. You are welcome to read this repository and to cite it. Cop
 
 ---
 
-[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.1
+[© 2026 cyamanlar · github.com/cyamanlar/air-pollution-ews](https://github.com/cyamanlar/air-pollution-ews) · All rights reserved · air-pollution-ews v0.2
