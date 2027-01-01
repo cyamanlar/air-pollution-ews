@@ -85,6 +85,8 @@ section { margin-top: 1.25rem; }
 .l3 { background: var(--critical); color: var(--on-critical); }
 .lnone { background: var(--none); color: var(--on-level); }
 .pill { display: inline-flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; padding: .1rem .6rem; border-radius: 999px; }
+.pill.partial { color: var(--fg); background: var(--surface-1); border: 2px dashed var(--line); }
+.leaflet-tooltip { white-space: normal; width: max-content; max-width: 7.5rem; }
 .marker { display: flex; align-items: center; justify-content: center; border: 2px solid #191919; border-radius: 50%; font: 700 14px/1 system-ui, sans-serif; }
 
 .scroll { overflow: auto; max-width: 100%; }

@@ -20,23 +20,63 @@ const el = (id) => document.getElementById(id);
 
 // Current forecast (LIVE) or a past day of the test year (DATA): the map, list and table ask here.
 let LIVE = null;
-const liveKey = (lead) => `+${lead} d`;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
 const near = (day) => W.near[Math.max(-1, Math.round((Date.parse(day) - Date.parse(today())) / 864e5))];
 const liveDay = (lead) => LIVE.forecasts.find((f) => f.lead_day === Number(lead)).target_day;
 const liveLeads = () => (LIVE ? [...new Set(LIVE.forecasts.map((f) => f.lead_day))].sort().filter((l) => liveDay(l) >= today()) : []);
 const issuedAt = () => new Date(LIVE.issued_utc).toLocaleString(W.locale, { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" });
 
+// Lowest daily value measured at each live station, January 2019 to December 2026, µg/m³.
+// A live forecast below it is not believable (the bias correction can subtract too much), so the
+// page does not show it and leaves it out of the level. data/live_log.csv keeps the number as issued.
+const LOWEST_MEASURED = {
+  "İBB Sultangazi 1": { pm10: 4.79 },
+  "İBB Sultangazi 2": { pm10: 12.34 },
+  "İBB Ümraniye 1": { pm10: 3.34, no2: 3.92, o3: 1.35 },
+};
+function believable(f) {
+  const low = (LOWEST_MEASURED[f.station] || {})[f.pollutant];
+  return Number.isFinite(f.forecast) && f.forecast >= 0 && (low === undefined || f.forecast >= low);
+}
+
+// Level of a district in the live forecast, the pollutant behind it, the level the upper end of
+// the 80 % range could reach, and the pollutants without a usable forecast.
+function liveDistrict(name, lead) {
+  const names = DATA.stations.filter((s) => s.district === name).map((s) => s.name);
+  const good = LIVE.forecasts.filter((f) => names.includes(f.station) && f.lead_day === Number(lead) && believable(f));
+  const limit = (f) => DATA.levels.thresholds[f.pollutant];
+  let main = null, possible = null;
+  for (const f of good) {
+    const lv = levelOf(f.forecast, f.pollutant), share = f.forecast / limit(f)[Math.max(0, lv - 1)];
+    if (!main || lv > main.lv || (lv === main.lv && share > main.share)) main = { lv, share, pol: f.pollutant, station: f.station };
+    const up = levelOf(f.upper80, f.pollutant);
+    if (up !== null && (possible === null || up > possible)) possible = up;
+  }
+  return { level: main ? main.lv : null, main, possible, missing: Object.keys(POL_NAMES).filter((p) => !good.some((f) => f.pollutant === p)) };
+}
+
+// Level as a word. Without PM2.5 a Low level is only known for the pollutants that have a forecast.
+const partial = (d) => d.level === 0 && d.missing.includes("pm25");
+const liveLevelText = (d) => (partial(d) ? W.lowPartial : levelText(d.level));
+const livePill = (d) => (partial(d) ? `<span class="pill partial"><span aria-hidden="true">${levelIcon(0)}</span>${W.lowPartial}</span>` : pill(d.level));
+function liveDetails(d) {
+  const lines = [];
+  if (d.possible !== null && d.possible > d.level) lines.push(W.possible(W.levels[d.possible]));
+  if (d.main) lines.push(W.main(polName(d.main.pol), d.main.station));
+  if (d.missing.length) lines.push(W.missing(d.missing.map(polName).join(", ")));
+  return lines.map((t) => `<p class="meta">${t}</p>`).join("");
+}
+
 function districtLevel(name) {
   if (state.view === "past") return DATA.districts[name][state.lead].level_forecast[state.day];
-  const lv = LIVE.districts[name][liveKey(state.lead)].level;
-  return lv >= 0 ? lv : null;
+  return liveDistrict(name, state.lead).level;
 }
+const districtText = (name) => (state.view === "past" ? levelText(districtLevel(name)) : liveLevelText(liveDistrict(name, state.lead)));
 
 function valueAt(station, pol) {
   if (state.view === "past") return seriesAt(station, pol, state.lead, state.day);
   const f = LIVE.forecasts.find((x) => x.station === station.name && x.pollutant === pol && x.lead_day === Number(state.lead));
-  return f ? { fc: f.forecast, hi: f.upper80, method: f.method } : null;
+  return f ? { fc: believable(f) ? f.forecast : null, hi: f.upper80, method: f.method } : null;
 }
 
 function levelOf(value, pol) {
@@ -104,8 +144,8 @@ function drawMap() {
   for (const name of Object.keys(DATA.districts)) {
     const lv = districtLevel(name);
     L.circleMarker(districtCentre(name), {
-      radius: 34, weight: 2, color: "#191919", fillColor: ["#0aac23", "#fbb315", "#f18a59", "#b3261e"][lv] || "#c2c2c2", fillOpacity: 0.35, interactive: false,
-    }).bindTooltip(`${name} ${levelIcon(lv)} ${levelText(lv)}`, { permanent: true, direction: "top", offset: [0, -30] })
+      radius: 34, weight: 2, color: "#191919", fillColor: ["#0aac23", "#fbb315", "#f18a59", "#b3261e"][lv] || "#c2c2c2", fillOpacity: live && partial(liveDistrict(name, state.lead)) ? 0.12 : 0.35, interactive: false,
+    }).bindTooltip(`${name} ${levelIcon(lv)} ${live && partial(liveDistrict(name, state.lead)) ? W.lowShort : levelText(lv)}`, { permanent: true, direction: "top", offset: [0, -30] })
       .addTo(districtLayer);
   }
   for (const st of DATA.stations) {
@@ -118,11 +158,12 @@ function drawMap() {
     const none = live ? W.liveNone(polName(state.pol)) : W.notHere(polName(state.pol));
     let body = none;
     if (v && live) body = W.livePopup(polName(state.pol), { fc: fmt(v.fc), hi: v.hi === null ? null : fmt(v.hi), method: method(v.method) });
+    if (v && live && v.fc === null) body = W.unreliable(polName(state.pol));
     if (v && !live) body = W.popup(polName(state.pol), { fc: fmt(v.fc), obs: fmt(v.obs), method: method(v.method) }, v.lo !== null ? [fmt(v.lo), fmt(v.hi)] : null);
     m.bindPopup(`<strong>${st.name}</strong><br>${W.networks[st.network] || st.network}${where}<br>${body}`);
     m.on("click", () => { state.station = st.name; el("stationSelect").value = st.name; drawChart(); });
     m.addTo(stationLayer);
-    m.getElement().setAttribute("aria-label", v ? W.marker(st.name, polName(state.pol), fmt(v.fc), levelText(lv)) : `${st.name}, ${none}`);
+    m.getElement().setAttribute("aria-label", live && v && v.fc === null ? `${st.name}, ${W.unreliable(polName(state.pol))}` : v ? W.marker(st.name, polName(state.pol), fmt(v.fc), levelText(lv)) : `${st.name}, ${none}`);
   }
 }
 
@@ -130,11 +171,16 @@ function drawMap() {
 // messages stay with the past days until a clinician has reviewed them.
 function drawLivePanel() {
   let html = `<h3 class="visually-hidden">${W.panelTitle}</h3><p class="msg">${W.liveIssued(issuedAt())}</p>`;
-  for (const name of Object.keys(DATA.districts)) html += `<div class="district"><h4>${name} ${pill(districtLevel(name))}</h4><p class="draft">${W.draft}</p></div>`;
+  for (const name of Object.keys(DATA.districts)) {
+    const d = liveDistrict(name, state.lead);
+    html += `<div class="district"><h4>${name} ${livePill(d)}</h4>${liveDetails(d)}<p class="draft">${W.draft}</p></div>`;
+  }
   el("panel").innerHTML = html;
   const rows = LIVE.forecasts.filter((f) => f.lead_day === Number(state.lead))
-    .map((f) => [f.station, polName(f.pollutant), fmt(f.forecast), levelText(levelOf(f.forecast, f.pollutant)), fmt(f.upper80)]);
-  el("stationTable").innerHTML = table(W.liveMapTable, [W.head.station, W.head.pollutant, W.head.forecast, W.head.level, W.head.high], rows);
+    .map((f) => (believable(f) ? [f.station, polName(f.pollutant), fmt(f.forecast), levelText(levelOf(f.forecast, f.pollutant)), fmt(f.upper80)]
+      : [f.station, polName(f.pollutant), W.noValue, "–", "–"]));
+  el("stationTable").innerHTML = table(W.liveMapTable, [W.head.station, W.head.pollutant, W.head.forecast, W.head.level, W.head.high], rows)
+    + (LIVE.forecasts.every((f) => f.lead_day !== Number(state.lead) || believable(f)) ? "" : `<p class="meta">${W.noValueNote}</p>`);
 }
 
 function drawPanel() {
@@ -304,7 +350,7 @@ function drawWhen() {
   const text = live ? W.whenLive(fmtDate(day), near(day)) : W.whenPast(fmtDate(day));
   el("when").textContent = text;
   el("when").className = live ? "when" : "when past";
-  el("status").textContent = W.status(text, Object.keys(DATA.districts).map((name) => `${name} ${levelText(districtLevel(name))}`).join(", "));
+  el("status").textContent = W.status(text, Object.keys(DATA.districts).map((name) => `${name} ${districtText(name)}`).join(", "));
   const leads = live ? liveLeads().map((l) => [l, `${near(liveDay(l))}, ${fmtDate(liveDay(l))}`]) : W.leads.map((t, k) => [k + 1, t]);
   el("leadSelect").replaceChildren(...leads.map(([v, t]) => new Option(t, v, false, String(v) === state.lead)));
   el("polSelect").querySelector("[value=pm25]").disabled = live;
@@ -335,7 +381,6 @@ async function loadLive() {
     if (!res.ok) return;
     LIVE = await res.json();
   } catch (e) { return; }
-  drawLive();
 }
 
 function drawLive() {
@@ -348,11 +393,13 @@ function drawLive() {
     el("liveStale").className = "msg stale";
     el("liveStale").textContent = W.stale(fmtDate(last));
   }
-  el("liveDistricts").innerHTML = Object.entries(LIVE.districts).map(([d, leads]) =>
-    `<div class="district"><h3>${d}</h3>` + Object.values(leads).map((v) =>
-      `<p class="msg">${fmtDate(v.target_day)} (${near(v.target_day)}): ${pill(v.level >= 0 ? v.level : null)}</p>`).join("") + `</div>`).join("");
+  el("liveDistricts").innerHTML = Object.keys(DATA.districts).map((name) =>
+    `<div class="district"><h3>${name}</h3>` + [...new Set(LIVE.forecasts.map((f) => f.lead_day))].sort().map((lead) => {
+      const d = liveDistrict(name, lead);
+      return `<p class="msg">${fmtDate(liveDay(lead))} (${near(liveDay(lead))}): ${livePill(d)}</p>${liveDetails(d)}`;
+    }).join("") + `</div>`).join("");
   el("liveTable").innerHTML = table(W.liveTable, [W.head.station, W.head.pollutant, W.head.day, W.head.issued, W.head.forecast, W.head.high, W.head.method],
-    LIVE.forecasts.map((f) => [f.station, polName(f.pollutant), fmtDate(f.target_day), W.ahead(f.lead_day), fmt(f.forecast), fmt(f.upper80), method(f.method)]));
+    LIVE.forecasts.map((f) => [f.station, polName(f.pollutant), fmtDate(f.target_day), W.ahead(f.lead_day), believable(f) ? fmt(f.forecast) : W.noValue, believable(f) ? fmt(f.upper80) : "–", method(f.method)]));
   if (LIVE.history.length) {
     el("liveHistory").innerHTML = table(W.liveHistory, [W.head.station, W.head.pollutant, W.head.day, W.head.issued, W.head.forecast, W.head.measured],
       LIVE.history.slice().sort((a, b) => (a.target_day < b.target_day ? 1 : -1)).map((r) => [r.station, polName(r.pollutant), fmtDate(r.target_day), W.ahead(r.lead_day), fmt(r.forecast), fmt(r.observed)]));
@@ -379,6 +426,7 @@ async function main() {
   state.station = DATA.stations[0].name;
   initMap();
   await live;
+  drawLive();
   slider.addEventListener("input", () => setDay(Number(slider.value)));
   el("dateInput").addEventListener("change", (e) => { const i = DATA.days.indexOf(e.target.value); if (i >= 0) setDay(i); });
   el("leadSelect").addEventListener("change", (e) => { state.lead = e.target.value; render(); });
