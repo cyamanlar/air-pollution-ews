@@ -7,7 +7,7 @@ From late December 2026 the forecast is issued every day at 10 UTC (13:00 Istanb
 `pipeline/live_forecast.py` runs once a day on the project computer (`scripts/run_live.cmd`, started by Windows Task Scheduler at 13:05 Istanbul time). It
 
 1. downloads the 00 UTC CAMS European ensemble run of the day and any earlier runs that are missing,
-2. downloads recent hourly data of the municipality (IBB) stations from the open data service,
+2. downloads recent hourly data of the municipality (IBB) stations from the open data service and of the national network (SIM) stations from its public download form (`pipeline/live_sim.py`),
 3. computes the forecast for tomorrow (+1 d) and the day after (+2 d) with every frozen method and picks the method chosen for each series in `models/frozen/selection.csv`,
 4. appends the forecasts with their issue time to `dashboard/data/live_log.csv` and fills in the measured value of earlier target days,
 5. writes `dashboard/data/live.json` for the map page,
@@ -35,15 +35,33 @@ Gap: no forecast was issued from 21 December 2026 until the next issue date in t
 
 ## Coverage
 
-Only stations whose data arrive automatically can be forecast live:
+The national network stations were added in January 2027. The log shows from which issue date they have forecasts. Earlier days are not filled in.
 
 | Station | Pollutants |
 |---|---|
 | IBB Sultangazi 1 | PM10 |
 | IBB Sultangazi 2 | PM10 |
 | IBB Ümraniye 1 | PM10, NO2, O3 |
+| SIM Sultangazi | PM2.5, PM10, NO2, O3 |
+| SIM Ümraniye | PM2.5, PM10, NO2 |
 
-The national network (SIM) stations, which include all PM2.5 series, have no automatic data feed. They are scored from monthly exports as the frozen protocol describes.
+These are all 24 series of the frozen protocol (12 station and pollutant pairs, each at +1 d and +2 d). The final scoring still uses the exports downloaded after each period ends, as the protocol describes.
+
+## When a national network forecast is withheld
+
+The download form is public but is not a documented service, and its live values are not validated yet. Before each issue, the last 24 hours of every SIM series are checked. The check never changes a value. A series gets either the frozen forecast or no forecast that day, and the other stations are issued as usual.
+
+| Reason to withhold | Rule |
+|---|---|
+| Missing hours | Fewer than 18 of 24 hours |
+| Stuck sensor | The same value for 6 or more hours in a row |
+| Implausible value | More than 1.5 times the highest hourly value since 2019 |
+| Implausible peak | One hour above both neighbours by more than 1.5 times the largest such peak since 2019 |
+| Network not available | The form cannot be read after two tries |
+
+On the stored data of the test year, missing hours would have withheld NO2 in Sultangazi on 4 of 365 days, O3 there on 38, and the Ümraniye series on 10 to 43. The stuck sensor rule acted once, and the two implausible value rules never. A real event far beyond every earlier record would also be withheld, so the map then says that there is no usable forecast, not that the air is clean. The reasons are in `live.json` (`withheld`) and in `run.log`.
+
+The new code was checked before its first issue. For two past issue days (4 March and 11 October 2026) it gives the same SIM forecasts as the stored test year run, within rounding. For 1 January 2027 the municipality forecasts are the same as those already in the public log. Withholding, a network failure and the log update were tested with made-up data.
 
 ## Scoring
 

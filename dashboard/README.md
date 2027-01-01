@@ -2,7 +2,7 @@
 
 Map web demo (step 8). One static page, no build step. It shows the pilot districts and stations on a map with the forecast alert level, the draft health message, and a chart of forecast against measurement for each station.
 
-The page opens with the current live forecast (`data/live.json`): municipality stations only, no PM2.5, alert levels without health messages. "Past days" is a separate view that replays the test year (December 2025 to November 2026) with measurements, draft messages and the chart. A live forecast below the lowest daily value ever measured at its station is shown as "no reliable value" and left out of the level (`LOWEST_MEASURED` in `app.js`). The log keeps the number. When the live forecast is out of date, the page says so and shows only the past days. Alert levels and messages are a draft, pending clinical review.
+The page opens with the current live forecast (`data/live.json`): alert levels without health messages. National network stations and PM2.5 are missing on days when that network cannot be read or a series fails its data check. "Past days" is a separate view that replays the test year (December 2025 to November 2026) with measurements, draft messages and the chart. A live forecast below the lowest daily value ever measured at its station is shown as "no reliable value" and left out of the level (`LOWEST_MEASURED` in `app.js`). The log keeps the number. When the live forecast is out of date, the page says so and shows only the past days. Alert levels and messages are a draft, pending clinical review.
 
 | File | Content |
 |---|---|

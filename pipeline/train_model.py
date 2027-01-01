@@ -133,6 +133,8 @@ def load_obs(extra: pd.DataFrame | None = None) -> pd.DataFrame:
     obs = pd.concat(frames, ignore_index=True)
     obs["time_utc"] = pd.to_datetime(obs["time_utc"], utc=True)
     obs.loc[obs["value"] < 0, "value"] = np.nan
+    if extra is not None:  # an hour that is empty in the stored files must not hide a value that arrived later
+        obs = obs.dropna(subset=["value"])
     return obs.drop_duplicates(["station", "pollutant", "time_utc"])
 
 

@@ -4,7 +4,7 @@ A public research project to forecast daily air pollution at monitoring stations
 
 > **Status: research prototype.** The forecasts are tested on past data only. Alert levels and health messages are a **draft, pending clinical review**. Nothing here is medical advice or a medical device.
 
-**Live demo:** the map dashboard in `dashboard/` is published with GitHub Pages (see "Dashboard" below). It shows the live forecast issued each day at 10 UTC for the municipality stations (`docs/10-live-forecast.md`) and replays the test year (December 2025 to November 2026).
+**Live demo:** the map dashboard in `dashboard/` is published with GitHub Pages (see "Dashboard" below). It shows the live forecast issued each day at 10 UTC (`docs/10-live-forecast.md`) and replays the test year (December 2025 to November 2026).
 
 ## Why
 
@@ -127,7 +127,7 @@ and go to http://localhost:8000. The GitHub Actions workflow in `.github/workflo
 ## Roadmap
 
 1. Clinical review of alert levels and messages.
-2. Daily live forecasts: running since December 2026 for the municipality stations. National network stations need an automatic data feed.
+2. Daily live forecasts: running since December 2026 for the municipality stations and since January 2027 for the national network stations.
 3. Personal alert for one user from end to end.
 4. More stations, data cleaning and weather forecast inputs.
 5. Prospective test of the frozen protocol on December 2026 onward, with new methods (ensemble MOS on the CAMS members, forecast combination) scored beside it.

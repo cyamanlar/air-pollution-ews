@@ -9,17 +9,20 @@ issue day), the same daily values, the same method per series
 (models/frozen/selection.csv) and the same fitted models (models/frozen/).
 Scikit-learn is not needed; the stored trees run with numpy (tree_export.py).
 
-Live coverage is limited to the municipality stations, because only their
-data arrive automatically. The national network (SIM) stations, including
-all PM2.5 series, have no automatic data feed and are left out:
+Live coverage:
 
-    IBB Sultangazi 1  PM10
+    IBB Sultangazi 1  PM10                    municipality web service
     IBB Sultangazi 2  PM10
     IBB Umraniye 1    PM10, NO2, O3
+    SIM Sultangazi    PM2.5, PM10, NO2, O3    national network (live_sim.py)
+    SIM Umraniye      PM2.5, PM10, NO2
+
+If the national network cannot be read, or a series fails the quality check,
+its forecast is left out that day and the others are issued as usual.
 
 Each run:
     1. downloads the CAMS runs missing since the stored files end, up to today
-    2. downloads recent hourly IBB data for the three stations
+    2. downloads recent hourly IBB and SIM data for the stations
     3. builds the forecast for +1 d and +2 d with all frozen methods and the
        chosen one, plus the model's 80 % interval where the model is chosen
     4. appends it to dashboard/data/live_log.csv with the time it was issued,
@@ -58,7 +61,9 @@ JSON_OUT = ROOT / "dashboard" / "data" / "live.json"
 IBB = "https://api.ibb.gov.tr/havakalitesi/OpenDataPortalHandler/"
 SERIES = [("İBB Sultangazi 1", "pm10"), ("İBB Sultangazi 2", "pm10"),
           ("İBB Ümraniye 1", "pm10"), ("İBB Ümraniye 1", "no2"), ("İBB Ümraniye 1", "o3")]
-DISTRICT = {"İBB Sultangazi 1": "Sultangazi", "İBB Sultangazi 2": "Sultangazi", "İBB Ümraniye 1": "Ümraniye"}
+SIM_SERIES = [("SIM Sultangazi", p) for p in ("pm25", "pm10", "no2", "o3")] + [("SIM Ümraniye", p) for p in ("pm25", "pm10", "no2")]
+DISTRICT = {"İBB Sultangazi 1": "Sultangazi", "İBB Sultangazi 2": "Sultangazi", "İBB Ümraniye 1": "Ümraniye",
+            "SIM Sultangazi": "Sultangazi", "SIM Ümraniye": "Ümraniye"}
 METHODS = ["persistence", "raw CAMS", "CAMS bias corrected", "CAMS Kalman filter", "linear MOS", "model"]
 STORED_CAMS_END = "2026-11-30"
 STORED_IBB_END = "2026-11-30"
@@ -110,7 +115,7 @@ def ibb_hours(start: date, end: date) -> pd.DataFrame:
     """Hourly IBB values for the live stations, start to end (Istanbul dates)."""
     st = pd.read_csv(RAW / "ibb" / "stations.csv")
     frames = []
-    for name in sorted(DISTRICT):
+    for name in sorted({s for s, _ in SERIES}):
         sid = st.loc[st["Name"] == name.replace("İBB ", ""), "Id"].iloc[0]
         params = {"StationId": sid, "StartDate": f"{start:%d.%m.%Y} 00:00:00", "EndDate": f"{end:%d.%m.%Y} 23:59:59"}
         data = None
@@ -136,6 +141,31 @@ def ibb_hours(start: date, end: date) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+def sim_recent(issue: date) -> tuple[pd.DataFrame, dict]:
+    """Hourly SIM values since the stored exports end, and the series to withhold with the reason.
+    Any failure withholds all SIM series. It must never stop the municipality forecast."""
+    try:
+        import live_sim
+
+        stored = pd.read_parquet(tm.PROCESSED / "stations_sim.parquet")
+        ours = stored[stored["station_id"].isin(live_sim.EXPORT_ID.values()) & stored["value"].notna()]
+        start = ours["time_utc"].max().date() - timedelta(days=3)
+        for attempt in range(2):
+            try:
+                d = live_sim.sim_hours(start, issue)
+                break
+            except (requests.RequestException, RuntimeError, ValueError) as err:
+                print(f"  SIM try {attempt + 1}: {type(err).__name__}: {err}")
+                if attempt:
+                    raise
+                time.sleep(30)
+        bad = live_sim.quality(d, stored, pd.Timestamp(issue, tz="UTC") + pd.Timedelta(hours=tm.ISSUE_HOUR_UTC))
+        return d, bad
+    except Exception as err:  # whatever goes wrong here, the other stations still get their forecast
+        print(f"SIM not available: {type(err).__name__}: {err}")
+        return pd.DataFrame(), dict.fromkeys(SIM_SERIES, "national network not available")
+
+
 # ---------------------------------------------------------------- forecast
 
 def level(pol: str, v: float) -> int:
@@ -144,15 +174,15 @@ def level(pol: str, v: float) -> int:
     return int(sum(v > x for x in LEVELS[pol]))
 
 
-def build(issue: date, cams_new: pd.DataFrame, ibb_new: pd.DataFrame) -> pd.DataFrame:
-    obs = tm.load_obs(extra=ibb_new)
+def build(issue: date, cams_new: pd.DataFrame, obs_new: pd.DataFrame) -> pd.DataFrame:
+    obs = tm.load_obs(extra=obs_new)
     obs = obs[obs["time_utc"] < pd.Timestamp(issue, tz="UTC") + pd.Timedelta(hours=tm.ISSUE_HOUR_UTC)]
     obs_day, pers = tm.observed(obs)
     t = tm.build_table(obs_day, pers, tm.cams_daily(extra=cams_new))
     t["raw CAMS"] = t["raw_cams"]
     t = add_references(t, tm.between(t, tm.TRAIN))
     t = t[t["station"].isin(DISTRICT)].copy()
-    t = t[[(s, p) in SERIES for s, p in zip(t["station"], t["pollutant"])]]
+    t = t[[(s, p) in SERIES + SIM_SERIES for s, p in zip(t["station"], t["pollutant"])]]
     conf = json.loads((FROZEN / "conformal.json").read_text())
     for col in ("model", "lower80", "upper80"):
         t[col] = np.nan
@@ -207,8 +237,15 @@ def main() -> None:
     ibb_new = ibb_hours(date.fromisoformat(STORED_IBB_END) - timedelta(days=3), issue)
     ibb_new.to_parquet(LIVE / "ibb_recent.parquet", index=False)
 
-    t = build(issue, have, ibb_new)
+    # SIM: hourly data since the stored exports end. withheld: {(station, pollutant): reason}
+    sim_new, withheld = sim_recent(issue)
+    for (st, pol), why in withheld.items():
+        print(f"withheld {st} {pol}: {why}")
+
+    t = build(issue, have, pd.concat([ibb_new, sim_new], ignore_index=True))
     today = t[t["issue_day"] == pd.Timestamp(issue)].copy()
+    today = today[[(s, p) not in withheld and not (s.startswith("SIM") and pd.isna(f))
+                   for s, p, f in zip(today["station"], today["pollutant"], today["forecast"])]]
     issued = now.strftime("%Y-%m-%dT%H:%M:%SZ")
     today["issued_utc"] = issued if not test else "test run"
     cols = ["issued_utc", "issue_day", "target_day", "lead_day", "station", "pollutant", "use", "forecast",
@@ -222,14 +259,18 @@ def main() -> None:
     log = pd.concat([log, today[cols]], ignore_index=True)
     # score earlier forecasts with the observed daily values now available
     od = t.drop_duplicates(["station", "pollutant", "target_day"]).set_index(["station", "pollutant", "target_day"])["obs"]
-    log["observed"] = od.reindex(pd.MultiIndex.from_frame(log[["station", "pollutant", "target_day"]])).to_numpy()
+    # a value already in the log stays if its station cannot be read today
+    seen = od.reindex(pd.MultiIndex.from_frame(log[["station", "pollutant", "target_day"]])).to_numpy(dtype=float)
+    before = pd.to_numeric(log["observed"], errors="coerce") if "observed" in log else pd.Series(np.nan, index=log.index)
+    log["observed"] = np.where(np.isfinite(seen), seen, before)
     log.round(2).to_csv(LOG, index=False)
 
     # map page data
     latest = log[log["issue_day"] == log["issue_day"].max()]
     out = {"title": "Istanbul air pollution forecast, live", "issued_utc": issued,
-           "note": "Live forecast with the frozen method. Municipality stations only (no PM2.5). "
-                   "Alert levels are a draft, pending clinical review.",
+           "note": "Live forecast with the frozen method. " + ("" if (latest["pollutant"] == "pm25").any() else "No PM2.5 today. ")
+                   + "Alert levels are a draft, pending clinical review.",
+           "withheld": [{"station": s, "pollutant": p, "reason": why} for (s, p), why in withheld.items()],
            "forecasts": [], "districts": {}, "history": []}
     for _, r in latest.iterrows():
         out["forecasts"].append({"station": r["station"], "pollutant": r["pollutant"], "lead_day": int(r["lead_day"]),

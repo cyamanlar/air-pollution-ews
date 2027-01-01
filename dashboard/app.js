@@ -24,6 +24,9 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/I
 const near = (day) => W.near[Math.max(-1, Math.round((Date.parse(day) - Date.parse(today())) / 864e5))];
 const liveDay = (lead) => LIVE.forecasts.find((f) => f.lead_day === Number(lead)).target_day;
 const liveLeads = () => (LIVE ? [...new Set(LIVE.forecasts.map((f) => f.lead_day))].sort().filter((l) => liveDay(l) >= today()) : []);
+// National network (SIM) stations and PM2.5 are live only on days when that network can be read.
+const livePm25 = () => LIVE.forecasts.some((f) => f.pollutant === "pm25");
+const liveSim = () => LIVE.forecasts.some((f) => f.station.startsWith("SIM"));
 const issuedAt = () => new Date(LIVE.issued_utc).toLocaleString(W.locale, { timeZone: "Europe/Istanbul", dateStyle: "medium", timeStyle: "short" });
 
 // Lowest daily value measured at each live station, January 2019 to December 2026, µg/m³.
@@ -33,6 +36,8 @@ const LOWEST_MEASURED = {
   "İBB Sultangazi 1": { pm10: 4.79 },
   "İBB Sultangazi 2": { pm10: 12.34 },
   "İBB Ümraniye 1": { pm10: 3.34, no2: 3.92, o3: 1.35 },
+  "SIM Sultangazi": { pm25: 2.79, pm10: 8.18, no2: 3.72, o3: 0.93 },
+  "SIM Ümraniye": { pm25: 2.84, pm10: 5.7, no2: 5.65 },
 };
 function believable(f) {
   const low = (LOWEST_MEASURED[f.station] || {})[f.pollutant];
@@ -170,7 +175,7 @@ function drawMap() {
 // Panel and station table of the current forecast. It shows levels only: the draft health
 // messages stay with the past days until a clinician has reviewed them.
 function drawLivePanel() {
-  let html = `<h3 class="visually-hidden">${W.panelTitle}</h3><p class="msg">${W.liveIssued(issuedAt())}</p>`;
+  let html = `<h3 class="visually-hidden">${W.panelTitle}</h3><p class="msg">${W.liveIssued(issuedAt(), liveSim())}</p>`;
   for (const name of Object.keys(DATA.districts)) {
     const d = liveDistrict(name, state.lead);
     html += `<div class="district"><h4>${name} ${livePill(d)}</h4>${liveDetails(d)}<p class="draft">${W.draft}</p></div>`;
@@ -353,14 +358,14 @@ function drawWhen() {
   el("status").textContent = W.status(text, Object.keys(DATA.districts).map((name) => `${name} ${districtText(name)}`).join(", "));
   const leads = live ? liveLeads().map((l) => [l, `${near(liveDay(l))}, ${fmtDate(liveDay(l))}`]) : W.leads.map((t, k) => [k + 1, t]);
   el("leadSelect").replaceChildren(...leads.map(([v, t]) => new Option(t, v, false, String(v) === state.lead)));
-  el("polSelect").querySelector("[value=pm25]").disabled = live;
+  el("polSelect").querySelector("[value=pm25]").disabled = live && !livePm25();
 }
 
 function setView(view) {
   state.view = view;
   if (view === "live") {
     if (!liveLeads().includes(Number(state.lead))) state.lead = String(liveLeads()[0]);
-    if (state.pol === "pm25") state.pol = "pm10";
+    if (state.pol === "pm25" && !livePm25()) state.pol = "pm10";
     el("polSelect").value = state.pol;
   }
   render();
@@ -385,7 +390,7 @@ async function loadLive() {
 
 function drawLive() {
   if (!LIVE) return;
-  el("liveMeta").textContent = W.liveMeta(issuedAt(), W.liveNote || LIVE.note);
+  el("liveMeta").textContent = W.liveMeta(issuedAt(), W.liveNote ? W.liveNote(livePm25()) : LIVE.note);
   // A forecast whose last day is over must not look like a current one.
   const last = LIVE.forecasts.map((f) => f.target_day).sort().pop();
   if (last < today()) {
