@@ -1,63 +1,204 @@
 {
  "title": "Istanbul air pollution forecast, live",
- "issued_utc": "2027-01-01T13:44:29Z",
- "note": "Live forecast with the frozen method. Municipality stations only (no PM2.5). Alert levels are a draft, pending clinical review.",
+ "issued_utc": "2027-01-02T10:36:40Z",
+ "note": "Live forecast with the frozen method. Alert levels are a draft, pending clinical review.",
+ "withheld": [],
  "forecasts": [
   {
-   "station": "İBB Sultangazi 1",
-   "pollutant": "pm10",
-   "lead_day": 1,
-   "target_day": "2027-01-02",
-   "method": "model",
-   "forecast": 49.5,
-   "upper80": 85.1,
-   "level": 1
-  },
-  {
-   "station": "İBB Sultangazi 1",
-   "pollutant": "pm10",
-   "lead_day": 2,
-   "target_day": "2027-01-03",
-   "method": "linear MOS",
-   "forecast": 63.3,
-   "upper80": null,
-   "level": 1
-  },
-  {
-   "station": "İBB Sultangazi 2",
-   "pollutant": "pm10",
-   "lead_day": 1,
-   "target_day": "2027-01-02",
-   "method": "persistence",
-   "forecast": 53.6,
-   "upper80": null,
-   "level": 1
-  },
-  {
-   "station": "İBB Sultangazi 2",
-   "pollutant": "pm10",
-   "lead_day": 2,
-   "target_day": "2027-01-03",
-   "method": "persistence",
-   "forecast": 53.6,
-   "upper80": null,
-   "level": 1
-  },
-  {
-   "station": "İBB Ümraniye 1",
+   "station": "SIM Sultangazi",
    "pollutant": "no2",
    "lead_day": 1,
-   "target_day": "2027-01-02",
+   "target_day": "2027-01-03",
    "method": "model",
-   "forecast": 24.6,
-   "upper80": 42.4,
+   "forecast": 12.9,
+   "upper80": 26.2,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "no2",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "model",
+   "forecast": 21.8,
+   "upper80": 45.3,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "o3",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "CAMS Kalman filter",
+   "forecast": 55.2,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "o3",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "CAMS Kalman filter",
+   "forecast": 50.3,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "pm10",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "model",
+   "forecast": 29.5,
+   "upper80": 41.9,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "pm10",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "CAMS Kalman filter",
+   "forecast": 36.6,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "pm25",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "linear MOS",
+   "forecast": 17.7,
+   "upper80": null,
+   "level": 1
+  },
+  {
+   "station": "SIM Sultangazi",
+   "pollutant": "pm25",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "linear MOS",
+   "forecast": 21.3,
+   "upper80": null,
+   "level": 1
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "no2",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "linear MOS",
+   "forecast": 21.1,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "no2",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "linear MOS",
+   "forecast": 22.1,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "pm10",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "CAMS bias corrected",
+   "forecast": 22.8,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "pm10",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "CAMS bias corrected",
+   "forecast": 23.4,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "pm25",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "linear MOS",
+   "forecast": 13.5,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "SIM Ümraniye",
+   "pollutant": "pm25",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "linear MOS",
+   "forecast": 15.1,
+   "upper80": null,
+   "level": 1
+  },
+  {
+   "station": "İBB Sultangazi 1",
+   "pollutant": "pm10",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "model",
+   "forecast": 48.9,
+   "upper80": 64.0,
+   "level": 1
+  },
+  {
+   "station": "İBB Sultangazi 1",
+   "pollutant": "pm10",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "linear MOS",
+   "forecast": 52.2,
+   "upper80": null,
+   "level": 1
+  },
+  {
+   "station": "İBB Sultangazi 2",
+   "pollutant": "pm10",
+   "lead_day": 1,
+   "target_day": "2027-01-03",
+   "method": "persistence",
+   "forecast": 30.4,
+   "upper80": null,
+   "level": 0
+  },
+  {
+   "station": "İBB Sultangazi 2",
+   "pollutant": "pm10",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
+   "method": "persistence",
+   "forecast": 30.4,
+   "upper80": null,
    "level": 0
   },
   {
    "station": "İBB Ümraniye 1",
    "pollutant": "no2",
-   "lead_day": 2,
+   "lead_day": 1,
    "target_day": "2027-01-03",
+   "method": "model",
+   "forecast": 29.3,
+   "upper80": 47.6,
+   "level": 1
+  },
+  {
+   "station": "İBB Ümraniye 1",
+   "pollutant": "no2",
+   "lead_day": 2,
+   "target_day": "2027-01-04",
    "method": "CAMS bias corrected",
    "forecast": 32.1,
    "upper80": null,
@@ -67,9 +208,9 @@
    "station": "İBB Ümraniye 1",
    "pollutant": "o3",
    "lead_day": 1,
-   "target_day": "2027-01-02",
+   "target_day": "2027-01-03",
    "method": "CAMS Kalman filter",
-   "forecast": 35.6,
+   "forecast": 33.7,
    "upper80": null,
    "level": 0
   },
@@ -77,9 +218,9 @@
    "station": "İBB Ümraniye 1",
    "pollutant": "o3",
    "lead_day": 2,
-   "target_day": "2027-01-03",
+   "target_day": "2027-01-04",
    "method": "CAMS Kalman filter",
-   "forecast": 33.5,
+   "forecast": 28.4,
    "upper80": null,
    "level": 0
   },
@@ -87,9 +228,9 @@
    "station": "İBB Ümraniye 1",
    "pollutant": "pm10",
    "lead_day": 1,
-   "target_day": "2027-01-02",
+   "target_day": "2027-01-03",
    "method": "CAMS Kalman filter",
-   "forecast": 0.0,
+   "forecast": 4.0,
    "upper80": null,
    "level": 0
   },
@@ -97,9 +238,9 @@
    "station": "İBB Ümraniye 1",
    "pollutant": "pm10",
    "lead_day": 2,
-   "target_day": "2027-01-03",
+   "target_day": "2027-01-04",
    "method": "CAMS Kalman filter",
-   "forecast": 5.5,
+   "forecast": 4.3,
    "upper80": null,
    "level": 0
   }
@@ -109,24 +250,24 @@
    "+1 d": {
     "level": 1,
     "name": "Moderate",
-    "target_day": "2027-01-02"
+    "target_day": "2027-01-03"
    },
    "+2 d": {
     "level": 1,
     "name": "Moderate",
-    "target_day": "2027-01-03"
+    "target_day": "2027-01-04"
    }
   },
   "Ümraniye": {
    "+1 d": {
-    "level": 0,
-    "name": "Low",
-    "target_day": "2027-01-02"
+    "level": 1,
+    "name": "Moderate",
+    "target_day": "2027-01-03"
    },
    "+2 d": {
     "level": 1,
     "name": "Moderate",
-    "target_day": "2027-01-03"
+    "target_day": "2027-01-04"
    }
   }
  },
